@@ -1,0 +1,2575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EthioTik — 5-Seat 5th-Gen LIVE, Requests & Block</title>
+  <style>
+    :root {
+      --bg-main: #05070c;
+      --bg-surface: rgba(16, 22, 36, 0.88);
+      --bg-elevated: rgba(25, 34, 54, 0.92);
+      --border-soft: rgba(255, 255, 255, 0.12);
+      --border-glow: rgba(16, 185, 129, 0.45);
+      --text-primary: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-primary: #10b981;
+      --accent-secondary: #38bdf8;
+      --accent-violet: #a855f7;
+      --accent-gift: #f59e0b;
+      --accent-like: #f43f5e;
+      --live-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at top, #0d1526 0%, var(--bg-main) 65%);
+      color: var(--text-primary);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 14px;
+      overflow: hidden;
+    }
+
+    .screen {
+      display: none;
+      height: calc(100vh - 64px);
+      width: 100%;
+      position: relative;
+      overflow-y: auto;
+    }
+    .screen.active { display: block; }
+
+    /* 1. HOME FEED */
+    #homeScreen { overflow: hidden; background: #060911; }
+
+    .home-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(to bottom, rgba(5, 7, 12, 0.88), transparent);
+    }
+
+    .live-pill-btn {
+      background: linear-gradient(135deg, var(--live-red), #e11d48);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      box-shadow: 0 0 14px rgba(239, 68, 68, 0.45);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      cursor: pointer;
+    }
+
+    .top-tabs {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .top-tabs::-webkit-scrollbar { display: none; }
+
+    .top-tab {
+      background: none;
+      border: none;
+      color: rgba(248, 250, 252, 0.62);
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      padding: 0 0 4px 0;
+      transition: color 0.2s ease;
+    }
+    .top-tab.active-top {
+      color: #ffffff;
+      border-bottom: 2px solid var(--accent-primary);
+    }
+
+    .top-search-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid var(--border-soft);
+      background: rgba(16, 22, 36, 0.82);
+      backdrop-filter: blur(8px);
+      color: #ffffff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-bar-wrap {
+      display: none;
+      position: absolute;
+      top: 54px;
+      left: 14px;
+      right: 14px;
+      z-index: 12;
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-soft);
+      border-radius: 14px;
+      padding: 8px;
+      gap: 6px;
+      align-items: center;
+    }
+    .search-bar-wrap.open { display: flex; }
+
+    .feed-scroll {
+      height: calc(100vh - 64px);
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+    }
+
+    .feed-item {
+      height: calc(100vh - 64px);
+      scroll-snap-align: start;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 20px 76px 24px 16px;
+      background: radial-gradient(circle at 20% 25%, #065f46, #060911 75%);
+      overflow: hidden;
+    }
+    .feed-item.v2 { background: radial-gradient(circle at 80% 25%, #075985, #060911 75%); }
+    .feed-item.v3 { background: radial-gradient(circle at 50% 20%, #581c87, #060911 75%); }
+
+    .feed-item video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    .feed-grad {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to top,
+        rgba(5, 7, 12, 0.92) 0%,
+        rgba(5, 7, 12, 0.14) 55%,
+        rgba(5, 7, 12, 0.45) 100%
+      );
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .feed-info { position: relative; z-index: 4; }
+    .feed-author { font-size: 16px; font-weight: 800; margin-bottom: 6px; color: #ffffff; }
+    .feed-caption { font-size: 13.8px; line-height: 1.42; color: #e2e8f0; }
+    .feed-sound {
+      margin-top: 8px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(16, 22, 36, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 4px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+
+    .right-rail {
+      position: absolute;
+      right: 12px;
+      bottom: 22px;
+      z-index: 5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 11px;
+    }
+
+    .rail-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 16px;
+      border: 1px solid var(--border-soft);
+      background: rgba(16, 22, 36, 0.82);
+      backdrop-filter: blur(10px);
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      padding: 0;
+      transition: transform 0.14s ease, border-color 0.2s ease;
+    }
+    .rail-btn:active { transform: scale(0.94); }
+    .rail-sym { font-size: 16px; font-weight: 800; line-height: 1.1; }
+    .rail-count { font-size: 10.5px; font-weight: 700; color: #cbd5e1; }
+    .rail-btn.liked {
+      border-color: rgba(244, 63, 94, 0.65);
+      background: rgba(244, 63, 94, 0.24);
+      color: #fda4af;
+    }
+    .rail-btn.gifted {
+      border-color: rgba(245, 158, 11, 0.7);
+      background: rgba(245, 158, 11, 0.24);
+      color: #fcd34d;
+    }
+
+    /* COMMENTS & SHARE SHEET */
+    .action-sheet {
+      display: none;
+      position: fixed;
+      inset: 0 0 64px 0;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 26;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .action-sheet.open { display: flex; }
+    .action-card {
+      width: 100%;
+      max-height: 70vh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-soft);
+      border-radius: 22px 22px 0 0;
+      padding: 16px;
+    }
+
+    /* 2. FULL-SCREEN CREATE / CAPCUT STUDIO */
+    #createScreen { overflow: hidden; background: #080b12; }
+    .cam-bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+      transition: filter 0.2s ease, transform 0.2s ease;
+    }
+    .cam-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(5, 7, 12, 0.62) 0%,
+        rgba(5, 7, 12, 0.08) 45%,
+        rgba(5, 7, 12, 0.85) 100%
+      );
+      z-index: 2;
+      pointer-events: none;
+    }
+    .cam-top-bar {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .cam-pill-btn {
+      background: rgba(16, 22, 36, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-soft);
+      color: #ffffff;
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cam-pill-btn.active-pill {
+      border-color: var(--accent-primary);
+      color: #6ee7b7;
+    }
+    .cam-side-tools {
+      position: absolute;
+      right: 12px;
+      top: 64px;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+    .cam-tool-chip {
+      min-width: 56px;
+      height: 34px;
+      padding: 0 8px;
+      border-radius: 11px;
+      border: 1px solid var(--border-soft);
+      background: rgba(16, 22, 36, 0.86);
+      backdrop-filter: blur(8px);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .cam-bottom-stack {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 8px;
+      z-index: 6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 9px;
+    }
+    .cam-lengths {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      justify-content: center;
+      padding: 0 10px;
+    }
+    .cam-len-btn {
+      background: rgba(16, 22, 36, 0.76);
+      border: 1px solid transparent;
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .cam-len-btn.active-len {
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #04100b;
+      font-weight: 800;
+    }
+    .shutter-row {
+      width: 100%;
+      padding: 0 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .shutter-outer {
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      border: 3px solid var(--accent-primary);
+      background: rgba(16, 185, 129, 0.18);
+      padding: 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .shutter-outer.rec {
+      border-color: var(--live-red);
+      background: rgba(239, 68, 68, 0.25);
+    }
+    .shutter-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #ffffff;
+    }
+    .shutter-outer.rec .shutter-inner {
+      border-radius: 8px;
+      background: var(--live-red);
+      transform: scale(0.7);
+    }
+    .cam-side-action {
+      padding: 0 11px;
+      height: 34px;
+      border-radius: 11px;
+      border: 1px solid var(--border-soft);
+      background: rgba(16, 22, 36, 0.92);
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: transform 0.14s ease, border-color 0.2s ease;
+    }
+    .cam-side-action:active { transform: scale(0.96); }
+    .cam-sub-modes {
+      display: flex;
+      gap: 20px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+    }
+    .cam-sub-modes .active-subm { color: var(--accent-primary); }
+
+    /* CAPCUT STUDIO DRAWER */
+    .studio-drawer {
+      display: none;
+      position: fixed;
+      inset: 0 0 64px 0;
+      background: rgba(5, 7, 12, 0.78);
+      backdrop-filter: blur(6px);
+      z-index: 24;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .studio-drawer.open { display: flex; }
+    .studio-sheet {
+      width: 100%;
+      max-height: 76vh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-soft);
+      border-radius: 22px 22px 0 0;
+      padding: 14px 16px 20px 16px;
+    }
+    .studio-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-soft);
+      margin-bottom: 12px;
+    }
+    .stab-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      color: var(--text-muted);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .stab-btn.active-stab {
+      background: rgba(16, 185, 129, 0.2);
+      border-color: var(--accent-primary);
+      color: #6ee7b7;
+    }
+    .fx-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .fx-chip {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      color: #f8fafc;
+      border-radius: 12px;
+      padding: 9px 7px;
+      font-size: 11px;
+      font-weight: 700;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.14s ease;
+    }
+    .fx-chip:active { transform: scale(0.96); }
+    .fx-chip.selected-fx {
+      border-color: var(--accent-primary);
+      background: rgba(16, 185, 129, 0.22);
+      color: #6ee7b7;
+    }
+
+    /* 5-SEAT 5TH-GEN MULTI-GUEST LIVE STUDIO OVERLAY */
+    .live-overlay {
+      display: none;
+      position: fixed;
+      inset: 0 0 64px 0;
+      background:
+        radial-gradient(circle at 20% 10%, rgba(16, 185, 129, 0.18), transparent 42%),
+        radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.18), transparent 45%),
+        radial-gradient(circle at 50% 0%, #17223b, #05070c 82%);
+      z-index: 27;
+      overflow-y: auto;
+      padding: 11px 12px 24px 12px;
+    }
+    .live-overlay.open { display: block; }
+
+    .live-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .live-badge-on {
+      background: linear-gradient(135deg, var(--live-red), #be123c);
+      color: #ffffff;
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 4px 10px;
+      border-radius: 999px;
+      letter-spacing: 0.5px;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+    }
+    .gen5-tag {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.22), rgba(56, 189, 248, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .live-stats-row {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .live-stat-chip {
+      background: var(--bg-surface);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 4px 9px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    /* 5TH-GEN PK / PUSH & TOP GIFTER BANNER */
+    .gen5-stage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg-surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-soft);
+      border-radius: 13px;
+      padding: 7px 10px;
+      margin-bottom: 9px;
+      font-size: 11px;
+    }
+    .pk-track {
+      flex: 1;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+    }
+    .pk-left {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+      transition: width 0.25s ease;
+    }
+    .pk-right {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent-gift), var(--accent-like));
+      transition: width 0.25s ease;
+    }
+
+    /* 5-SEAT STAGE: HOST WIDE TOP + 4 GUESTS BELOW */
+    .seats-5-stage {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+    .seats-5-stage.compact { gap: 5px; }
+
+    .seat-box {
+      background: #0c121e;
+      border: 1px solid var(--border-soft);
+      border-radius: 15px;
+      padding: 8px;
+      min-height: 112px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .seats-5-stage.compact .seat-box { min-height: 86px; padding: 6px; }
+
+    .seat-box.host-seat {
+      grid-column: 1 / -1;
+      min-height: 146px;
+      border-color: rgba(245, 158, 11, 0.55);
+      background: linear-gradient(145deg, #191524, #0c121e);
+    }
+    .seat-box.active-guest {
+      border-color: rgba(16, 185, 129, 0.5);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.12);
+    }
+    .seat-box.top-gifted {
+      border-color: rgba(245, 158, 11, 0.85);
+      box-shadow: 0 0 16px rgba(245, 158, 11, 0.24);
+    }
+    .seat-box.full-focus {
+      grid-column: 1 / -1;
+      min-height: 230px;
+      border-color: var(--accent-secondary);
+    }
+
+    .seat-box video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 0;
+      transition: filter 0.2s ease, transform 0.2s ease;
+    }
+    .seat-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, rgba(5, 7, 12, 0.52), rgba(5, 7, 12, 0.82));
+      z-index: 1;
+    }
+    .seat-top {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+    .seat-role {
+      font-size: 9px;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+    .seat-role.host-badge {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+    .seat-actions {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .mini-seat-btn {
+      flex: 1;
+      min-width: 34px;
+      background: rgba(16, 22, 36, 0.9);
+      backdrop-filter: blur(6px);
+      border: 1px solid var(--border-soft);
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 4px 4px;
+      font-size: 9.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mini-seat-btn.off {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.45);
+    }
+    .mini-seat-btn.warn {
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.45);
+    }
+
+    .live-controls-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 9px;
+    }
+
+    .live-panel {
+      display: none;
+      background: var(--bg-surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .live-panel.open { display: block; }
+
+    .req-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .req-row:last-child { border-bottom: none; }
+
+    .gift-tier-badge {
+      display: inline-block;
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 999px;
+      margin-top: 3px;
+    }
+    .tier-basic { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+    .tier-pro { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .tier-vip { background: rgba(245, 158, 11, 0.24); color: #fcd34d; }
+
+    /* POST / CAPTION SHEET */
+    .post-sheet {
+      display: none;
+      position: fixed;
+      inset: 0 0 64px 0;
+      background: rgba(0, 0, 0, 0.82);
+      backdrop-filter: blur(6px);
+      z-index: 25;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    .post-sheet.open { display: flex; }
+    .post-card {
+      width: 100%;
+      background: var(--bg-surface);
+      backdrop-filter: blur(16px);
+      border-top: 1px solid var(--border-soft);
+      border-radius: 22px 22px 0 0;
+      padding: 16px;
+    }
+    input.field, select.field {
+      width: 100%;
+      background: rgba(6, 9, 17, 0.88);
+      color: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      margin-bottom: 10px;
+    }
+    .post-submit {
+      width: 100%;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      color: #04100b;
+      border: none;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    /* COMMON SUB SCREENS */
+    .sub-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: rgba(5, 7, 12, 0.9);
+      backdrop-filter: blur(12px);
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .sub-title { font-size: 16.5px; font-weight: 800; margin: 0 auto; }
+    .hdr-chip-btn {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      color: #ffffff;
+      border-radius: 10px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sub-body { padding: 12px 16px 24px 16px; }
+    .panel {
+      background: var(--bg-surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      padding: 13px;
+      margin-bottom: 10px;
+    }
+
+    /* INBOX */
+    .story-strip {
+      display: flex;
+      gap: 14px;
+      overflow-x: auto;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .story-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      cursor: pointer;
+    }
+    .story-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 18px;
+      border: 2px solid var(--accent-primary);
+      background: var(--bg-elevated);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 800;
+      color: #6ee7b7;
+    }
+    .filter-pills {
+      display: flex;
+      gap: 8px;
+      padding: 10px 16px;
+      overflow-x: auto;
+    }
+    .pill {
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pill.active-pill {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+    .chat-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .chat-row:last-child { border-bottom: none; }
+    .chat-ava {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      color: var(--accent-secondary);
+      flex-shrink: 0;
+    }
+    .chat-name { font-size: 14px; font-weight: 700; }
+    .chat-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* PROFILE */
+    .profile-top {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 18px;
+      text-align: center;
+    }
+    .p-avatar {
+      width: 78px;
+      height: 78px;
+      border-radius: 25px;
+      background: linear-gradient(135deg, rgba(16,185,129,0.25), rgba(56,189,248,0.22));
+      border: 1.5px solid rgba(16, 185, 129, 0.55);
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      font-weight: 900;
+    }
+    .p-name { margin-top: 10px; font-size: 18px; font-weight: 800; }
+    .p-handle { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
+    .p-stats { display: flex; justify-content: center; gap: 28px; margin-top: 14px; }
+    .p-num { font-size: 16px; font-weight: 800; }
+    .p-lbl { font-size: 12px; color: var(--text-muted); }
+    .p-bio { margin-top: 10px; font-size: 13px; color: #cbd5e1; max-width: 320px; line-height: 1.4; }
+
+    .prof-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border-top: 1px solid var(--border-soft);
+      border-bottom: 1px solid var(--border-soft);
+      margin-top: 16px;
+      background: var(--bg-surface);
+    }
+    .prof-tab {
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--text-muted);
+      padding: 10px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .prof-tab.active-ptab {
+      color: var(--accent-primary);
+      border-bottom-color: var(--accent-primary);
+    }
+    .vid-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 6px;
+    }
+    .grid-tile {
+      aspect-ratio: 3 / 4;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      padding: 7px;
+      font-size: 11px;
+      font-weight: 700;
+      overflow: hidden;
+    }
+    .grid-tile video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .tile-cap {
+      position: relative;
+      z-index: 2;
+      background: rgba(5, 7, 12, 0.75);
+      padding: 3px 6px;
+      border-radius: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* SETTINGS OVERLAY */
+    .settings-overlay {
+      display: none;
+      position: fixed;
+      inset: 0 0 64px 0;
+      background: var(--bg-main);
+      z-index: 26;
+      overflow-y: auto;
+      padding-bottom: 24px;
+    }
+    .settings-overlay.open { display: block; }
+    .set-sec-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: var(--accent-secondary);
+      margin: 14px 16px 6px 16px;
+    }
+    .set-card {
+      margin: 0 16px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .set-item {
+      width: 100%;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--border-soft);
+      padding: 12px 14px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      text-align: left;
+      color: #ffffff;
+      cursor: pointer;
+    }
+    .set-item:last-child { border-bottom: none; }
+    .set-item-title { font-size: 14px; font-weight: 700; }
+    .set-item-desc { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.35; }
+    .set-val {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #6ee7b7;
+      background: rgba(16, 185, 129, 0.14);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* BOTTOM NAVIGATION */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 64px;
+      background: rgba(7, 10, 18, 0.96);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      z-index: 30;
+    }
+    .b-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 0;
+      min-width: 52px;
+    }
+    .b-btn.active-b { color: #ffffff; }
+    .b-btn.active-b .b-dot { color: var(--accent-primary); }
+    .b-dot { font-size: 13px; font-weight: 900; line-height: 1; }
+    .create-plus {
+      width: 50px;
+      height: 33px;
+      border-radius: 12px;
+      border: none;
+      background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.35);
+      color: #04100b;
+      font-size: 20px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .mini-toast {
+      position: fixed;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-elevated);
+      backdrop-filter: blur(10px);
+      color: #ffffff;
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      z-index: 50;
+      display: none;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="miniToast" class="mini-toast"></div>
+
+  <!-- 1. HOME -->
+  <div id="homeScreen" class="screen active">
+    <div class="home-top">
+      <button class="live-pill-btn" onclick="openLiveStudio()">LIVE</button>
+      <div class="top-tabs">
+        <button class="top-tab" onclick="selectTopTab(this, 'STEM')">STEM</button>
+        <button class="top-tab" onclick="selectTopTab(this, 'Community')">Community</button>
+        <button class="top-tab" onclick="selectTopTab(this, 'Following')">Following</button>
+        <button class="top-tab active-top" onclick="selectTopTab(this, 'For You')">For You</button>
+      </div>
+      <button class="top-search-btn" onclick="toggleSearchBar()">Q</button>
+    </div>
+
+    <div id="searchBarWrap" class="search-bar-wrap">
+      <input id="feedSearchInput" class="field" style="margin:0; flex:1; padding:7px 10px;" type="text" placeholder="Search creator, caption, sound..." oninput="renderFeed()" />
+      <button class="hdr-chip-btn" onclick="clearFeedSearch()">Clear</button>
+    </div>
+
+    <div id="homeFeed" class="feed-scroll"></div>
+  </div>
+
+  <!-- COMMENTS & SHARE SHEET -->
+  <div id="actionSheet" class="action-sheet" onclick="closeActionSheet(event)">
+    <div class="action-card" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong id="actionSheetTitle" style="font-size:15px;">Comments</strong>
+        <button class="hdr-chip-btn" onclick="closeActionSheet()">Close</button>
+      </div>
+      <div id="actionSheetBody"></div>
+    </div>
+  </div>
+
+  <!-- 2. FRIENDS -->
+  <div id="friendsScreen" class="screen">
+    <div class="sub-header">
+      <div class="sub-title">Friends</div>
+    </div>
+    <div class="sub-body">
+      <div class="panel">
+        <strong>Friends Hub</strong>
+        <p style="color:var(--text-muted); margin:6px 0 0 0; font-size:13px;">
+          Hiriyoota keessanii fi vidiyoo haaraa isaan maxxansan asitti ilaaluu dandeessu.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. CREATE (+) CAPCUT-STYLE STUDIO CAMERA -->
+  <div id="createScreen" class="screen">
+    <video id="camBgVideo" class="cam-bg-video" autoplay playsinline muted></video>
+    <div class="cam-scrim"></div>
+
+    <div class="cam-top-bar">
+      <button class="cam-pill-btn" onclick="openScreen('home')">Close</button>
+      <button id="soundPillBtn" class="cam-pill-btn" onclick="openStudioDrawer('sound')">Sound</button>
+      <button id="qualityPillBtn" class="cam-pill-btn active-pill" onclick="cycleQuality()">1080p HD</button>
+      <button class="cam-pill-btn" onclick="openPostSheet()">Post</button>
+    </div>
+
+    <div class="cam-side-tools">
+      <button class="cam-tool-chip" onclick="flipCamera()">Flip</button>
+      <button class="cam-tool-chip" onclick="openStudioDrawer('effects')">FX 20</button>
+      <button class="cam-tool-chip" onclick="openStudioDrawer('beauty')">Beauty</button>
+      <button class="cam-tool-chip" onclick="openStudioDrawer('edit')">Edit</button>
+      <button class="cam-tool-chip" onclick="openPostSheet()">Caption</button>
+    </div>
+
+    <div class="cam-bottom-stack">
+      <div class="cam-lengths">
+        <button class="cam-len-btn" onclick="pickLen(this, '10m')">10m</button>
+        <button class="cam-len-btn" onclick="pickLen(this, '60s')">60s</button>
+        <button class="cam-len-btn active-len" onclick="pickLen(this, '15s')">15s</button>
+        <button class="cam-len-btn" onclick="pickLen(this, 'PHOTO')">PHOTO</button>
+        <button class="cam-len-btn" onclick="pickLen(this, 'TEXT')">TEXT</button>
+      </div>
+
+      <div class="shutter-row">
+        <label class="cam-side-action" for="galleryVid">Gallery</label>
+        <input type="file" id="galleryVid" accept="video/*" style="display:none;" onchange="pickGalleryVid(event)" />
+
+        <button id="shutterBtn" class="shutter-outer" onclick="toggleRecord()" title="Record">
+          <span class="shutter-inner"></span>
+        </button>
+
+        <button class="cam-side-action" onclick="openStudioDrawer('effects')">Studio</button>
+      </div>
+
+      <div class="cam-sub-modes">
+        <span class="active-subm">CAMERA</span>
+        <span onclick="openStudioDrawer('edit')" style="cursor:pointer;">CAPCUT EDIT</span>
+        <span onclick="openPostSheet()" style="cursor:pointer;">PUBLISH</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STUDIO DRAWER -->
+  <div id="studioDrawer" class="studio-drawer" onclick="closeStudioDrawer(event)">
+    <div class="studio-sheet" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+        <strong id="studioHeading" style="font-size:15px; color:#6ee7b7;">EthioTik Studio</strong>
+        <button class="hdr-chip-btn" onclick="closeStudioDrawer()">Done</button>
+      </div>
+
+      <div class="studio-tabs">
+        <button id="stab-effects" class="stab-btn active-stab" onclick="setStudioTab('effects')">20 Fun FX</button>
+        <button id="stab-beauty" class="stab-btn" onclick="setStudioTab('beauty')">Beauty Filter</button>
+        <button id="stab-edit" class="stab-btn" onclick="setStudioTab('edit')">CapCut Edit</button>
+        <button id="stab-sound" class="stab-btn" onclick="setStudioTab('sound')">Sound</button>
+      </div>
+
+      <div id="studioTabContent"></div>
+    </div>
+  </div>
+
+  <!-- 5-SEAT 5TH-GEN MULTI-GUEST LIVE STUDIO OVERLAY -->
+  <div id="liveOverlay" class="live-overlay">
+    <div class="live-top-bar">
+      <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span class="live-badge-on">ETHIOTIK 5-LIVE</span>
+        <span class="gen5-tag">5TH-GEN</span>
+        <span id="liveStatusText" style="font-size:11.5px; color:#cbd5e1; font-weight:700;">Preview</span>
+      </div>
+      <div class="live-stats-row">
+        <span id="liveViewers" class="live-stat-chip">Viewers: 324</span>
+        <span id="liveCoins" class="live-stat-chip">Coins: 1,250</span>
+        <span id="livePushScore" class="live-stat-chip">Push: 45</span>
+        <button class="hdr-chip-btn" onclick="closeLiveStudio()">Exit</button>
+      </div>
+    </div>
+
+    <!-- 5TH-GEN PK / PUSH & TOP GIFTER BANNER -->
+    <div class="gen5-stage-bar">
+      <span id="topGifterBadge" style="font-weight:800; color:#fcd34d; white-space:nowrap;">Top: Host (450c)</span>
+      <div class="pk-track" title="5th-Gen Live Boost Meter">
+        <div id="pkLeftBar" class="pk-left" style="width:55%;"></div>
+        <div id="pkRightBar" class="pk-right" style="width:45%;"></div>
+      </div>
+      <span id="pkScoreLabel" style="font-weight:800; color:#6ee7b7; white-space:nowrap;">55% : 45%</span>
+    </div>
+
+    <!-- 5-SEAT STAGE (HOST + 4 GUESTS / SPEAKERS) -->
+    <div id="seats5Grid" class="seats-5-stage"></div>
+
+    <!-- LIVE ROOM CONTROLS -->
+    <div class="live-controls-row">
+      <button id="goLiveBtn" class="post-submit" style="flex:1; min-width:92px;" onclick="toggleGoLive()">Go LIVE</button>
+      <button id="reqPanelBtn" class="cam-side-action" style="border-color:rgba(16,185,129,0.6); color:#6ee7b7;" onclick="toggleLivePanel('requests')">Requests (2)</button>
+      <button class="cam-side-action" style="border-color:rgba(245,158,11,0.6); color:#fcd34d;" onclick="toggleLivePanel('gifts')">Gift Room</button>
+      <button id="exitFocusBtn" class="cam-side-action" style="display:none;" onclick="clearFocusedSeat()">All 5</button>
+    </div>
+
+    <div class="live-controls-row">
+      <button class="cam-side-action" style="border-color:rgba(56,189,248,0.55); color:#7dd3fc;" onclick="toggleLivePanel('fx')">FX & Filter</button>
+      <button class="cam-side-action" onclick="toggleLivePanel('mods')">Mod & Block</button>
+      <button class="cam-side-action" onclick="toggleGridCompact()">Compact</button>
+      <button class="cam-side-action" style="border-color:rgba(244,63,94,0.55); color:#fda4af;" onclick="sendLivePush()">Push +10</button>
+    </div>
+
+    <!-- VIEWER JOIN REQUESTS PANEL -->
+    <div id="liveRequestsPanel" class="live-panel">
+      <div style="font-weight:800; font-size:12.5px; color:#6ee7b7; margin-bottom:6px;">Viewer Seat Requests (Daawwattoonni Seenuf Gaafatan — Max 4 Guests)</div>
+      <div style="display:flex; gap:6px; margin-bottom:8px;">
+        <input id="viewerReqName" class="field" style="margin:0; flex:1;" type="text" placeholder="Viewer name to request seat..." />
+        <button class="cam-side-action" style="border-color:rgba(56,189,248,0.5); color:#7dd3fc;" onclick="viewerRequestSeat()">Request Seat</button>
+      </div>
+      <div id="requestsListBox"></div>
+    </div>
+
+    <!-- GIFT ROOM & PREMIUM COINS PANEL -->
+    <div id="liveGiftsPanel" class="live-panel">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; flex-wrap:wrap; gap:6px;">
+        <strong style="font-size:12.5px; color:#fcd34d;">EthioTik 5th-Gen Gift & Coin Room</strong>
+        <select id="giftTargetSelect" class="field" style="width:auto; margin:0; padding:5px 8px; font-size:11.5px;"></select>
+      </div>
+      <div id="giftCatalogGrid" class="fx-grid" style="margin-bottom:8px;"></div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <button class="cam-side-action" style="border-color:rgba(245,158,11,0.5); color:#fcd34d;" onclick="topUpCoins(500)">+500 Coins</button>
+        <button class="cam-side-action" style="border-color:rgba(245,158,11,0.5); color:#fcd34d;" onclick="topUpCoins(2500)">+2,500 Coins</button>
+      </div>
+    </div>
+
+    <!-- LIVE FX & BEAUTY FILTERS PANEL -->
+    <div id="liveFxPanel" class="live-panel">
+      <div style="font-weight:800; font-size:12.5px; color:#6ee7b7; margin-bottom:8px;">LIVE 5th-Gen Beauty Filters & FX</div>
+      <div id="liveFxGrid" class="fx-grid"></div>
+    </div>
+
+    <!-- MODERATOR & BLOCK LIST PANEL -->
+    <div id="liveModsPanel" class="live-panel">
+      <div style="font-weight:800; font-size:12.5px; color:var(--accent-secondary); margin-bottom:8px;">Moderator, Chat & Blocked Users</div>
+      <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;">
+        <button id="slowModeBtn" class="cam-side-action" onclick="toggleSlowMode()">Slow Mode: OFF</button>
+        <button class="cam-side-action" onclick="pinLiveNotice()">Pin Rule Notice</button>
+        <button class="cam-side-action" onclick="clearLiveChat()">Clear Chat</button>
+      </div>
+      <div id="blockedUsersBox" style="font-size:12px; color:#cbd5e1;"></div>
+    </div>
+
+    <!-- SHARED LIVE CHAT -->
+    <div class="panel">
+      <div style="font-weight:800; font-size:13px; margin-bottom:6px; color:#6ee7b7;">
+        LIVE Chat (Host, Guests & Viewers)
+      </div>
+      <div id="liveChatBox" style="font-size:12.5px; color:#e2e8f0; max-height:105px; overflow-y:auto; margin-bottom:8px;">
+        <div><strong style="color:#fcd34d;">[Host]:</strong> Bagaa nagaan dhuftan gara EthioTik 5-Seat LIVE!</div>
+        <div><strong style="color:#7dd3fc;">[Mod]:</strong> Seera LIVE kabajaa, wal jajjabeessaa!</div>
+        <div><strong style="color:#6ee7b7;">[Viewer]:</strong> 5-Seat layout baay'ee qulqulluu fi ifaadha!</div>
+      </div>
+      <div style="display:flex; gap:6px;">
+        <select id="chatSpeakerRole" class="field" style="width:auto; margin:0; padding:8px; font-size:11.5px;">
+          <option value="Host">Host</option>
+          <option value="Guest">Guest</option>
+          <option value="Viewer" selected>Viewer</option>
+        </select>
+        <input id="liveChatInput" class="field" style="margin:0; flex:1;" type="text" placeholder="Write message for everyone..." />
+        <button class="post-submit" style="width:auto; padding:0 14px;" onclick="sendLiveChat()">Send</button>
+      </div>
+    </div>
+
+    <!-- LIVE RULES -->
+    <div class="panel">
+      <div style="font-weight:800; font-size:13px; margin-bottom:6px; color:var(--accent-secondary);">LIVE Rules (Seera LIVE)</div>
+      <ul style="margin:0; padding-left:18px; font-size:12px; color:#cbd5e1; line-height:1.5;">
+        <li>Jecha jibbiinsaa, arrabsoo, yookaan miidhaa namootaa dhoorkaadha.</li>
+        <li>*Seat* namoota 5 (*Host + Guest 1–4*) keessatti wal-qixxummaa fi naamusaan haasa'aa.</li>
+        <li>*Coin* qaalii fi *Gift* (akka *Lion*, *Crown*, *Diamond*) seera *EthioTik* keessatti kennamu.</li>
+        <li>Seera naannoo, uffannaa, fi eegumsa uummataa guutummaatti kabajaa.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- POST / CAPTION SHEET -->
+  <div id="postSheet" class="post-sheet" onclick="closePostSheet(event)">
+    <div class="post-card" onclick="event.stopPropagation()">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong style="font-size:15px;">Publish to EthioTik</strong>
+        <button class="hdr-chip-btn" onclick="closePostSheet()">Close</button>
+      </div>
+      <input id="postTitleInput" class="field" type="text" placeholder="Add a catchy title & description..." />
+      <input id="postSoundInput" class="field" type="text" placeholder="Sound / music name..." />
+      <button class="post-submit" onclick="publishPost()">Post Short Video</button>
+    </div>
+  </div>
+
+  <!-- 4. INBOX -->
+  <div id="inboxScreen" class="screen">
+    <div class="sub-header">
+      <div class="sub-title">Inbox</div>
+    </div>
+
+    <div class="story-strip">
+      <div class="story-item" onclick="openScreen('create')"><div class="story-ring">+</div><span>Create</span></div>
+      <div class="story-item" onclick="showNotice('Obsitu')"><div class="story-ring">OB</div><span>Obsitu</span></div>
+      <div class="story-item" onclick="showNotice('Takitti')"><div class="story-ring">TK</div><span>Takitti</span></div>
+      <div class="story-item" onclick="showNotice('EthioTik')"><div class="story-ring">ET</div><span>EthioTik</span></div>
+    </div>
+
+    <div class="filter-pills">
+      <button class="pill active-pill" onclick="selectPill(this, 'Main')">Main</button>
+      <button class="pill" onclick="selectPill(this, 'Requests')">Requests</button>
+      <button class="pill" onclick="selectPill(this, 'Unread')">Unread</button>
+      <button class="pill" onclick="selectPill(this, 'Starred')">Starred</button>
+    </div>
+
+    <div class="sub-body">
+      <div class="panel">
+        <div style="font-weight:700; margin-bottom:8px;">Messages & Activity</div>
+        <div id="inboxThread"></div>
+        <div style="display:flex; gap:8px; margin-top:10px;">
+          <input id="chatField" class="field" style="margin:0; flex:1;" type="text" placeholder="Write a message..." />
+          <button class="post-submit" style="width:auto; padding:0 16px;" onclick="sendInboxMsg()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. PROFILE -->
+  <div id="profileScreen" class="screen">
+    <div class="sub-header">
+      <span style="width:58px;"></span>
+      <div class="sub-title">Profile</div>
+      <button class="hdr-chip-btn" onclick="openSettings()">Settings</button>
+    </div>
+
+    <div class="profile-top">
+      <div class="p-avatar">ET</div>
+      <div class="p-name">EthioTik User</div>
+      <div class="p-handle">@ethiotik_user</div>
+
+      <div class="p-stats">
+        <div><div class="p-num">0</div><div class="p-lbl">Following</div></div>
+        <div><div class="p-num">0</div><div class="p-lbl">Followers</div></div>
+        <div><div id="profLikes" class="p-num">0</div><div class="p-lbl">Likes</div></div>
+      </div>
+
+      <div class="p-bio">EthioTik 5th-Gen creator profile.</div>
+    </div>
+
+    <div class="prof-tabs">
+      <button class="prof-tab active-ptab" onclick="switchProfTab(this, 'Videos')">Videos</button>
+      <button class="prof-tab" onclick="switchProfTab(this, 'Private')">Private</button>
+      <button class="prof-tab" onclick="switchProfTab(this, 'Saved')">Saved</button>
+      <button class="prof-tab" onclick="switchProfTab(this, 'Liked')">Liked</button>
+    </div>
+
+    <div id="profileGrid" class="vid-grid"></div>
+  </div>
+
+  <!-- MODERN SETTINGS & PRIVACY OVERLAY -->
+  <div id="settingsOverlay" class="settings-overlay">
+    <div class="sub-header">
+      <button class="hdr-chip-btn" onclick="closeSettings()">Back</button>
+      <div class="sub-title">Settings and privacy</div>
+      <span style="width:52px;"></span>
+    </div>
+    <div id="settingsList"></div>
+  </div>
+
+  <!-- BOTTOM NAVIGATION -->
+  <div class="bottom-nav">
+    <button id="b-home" class="b-btn active-b" onclick="openScreen('home')">
+      <span class="b-dot">●</span><span>Home</span>
+    </button>
+    <button id="b-friends" class="b-btn" onclick="openScreen('friends')">
+      <span class="b-dot">◈</span><span>Friends</span>
+    </button>
+    <button class="create-plus" onclick="openScreen('create')">+</button>
+    <button id="b-inbox" class="b-btn" onclick="openScreen('inbox')">
+      <span class="b-dot">✉</span><span>Inbox</span>
+    </button>
+    <button id="b-profile" class="b-btn" onclick="openScreen('profile')">
+      <span class="b-dot">◉</span><span>Profile</span>
+    </button>
+  </div>
+
+  <script>
+    const posts = [
+      {
+        author: "EthioTik Official",
+        caption: "Welcome to EthioTik 5th-Gen #EthioTik #ForYou",
+        sound: "Original sound - EthioTik",
+        likes: 120,
+        comments: 2,
+        commentList: ["Baga nagaan dhuftan!", "EthioTik gaariidha"],
+        gifts: 12,
+        saved: 9,
+        shares: 14,
+        liked: false,
+        gifted: false,
+        src: "",
+        cls: ""
+      },
+      {
+        author: "Oromia Creators",
+        caption: "Short video feed #Oromia #ShortVideo",
+        sound: "Culture beat - Oromia",
+        likes: 245,
+        comments: 1,
+        commentList: ["Aadaa fi afaan keenya"],
+        gifts: 27,
+        saved: 21,
+        shares: 19,
+        liked: false,
+        gifted: false,
+        src: "",
+        cls: "v2"
+      },
+      {
+        author: "Finfinnee Media",
+        caption: "Daily clips & stories #Finfinnee",
+        sound: "Morning tune - Finfinnee",
+        likes: 88,
+        comments: 1,
+        commentList: ["Clip bareedaadha"],
+        gifts: 6,
+        saved: 6,
+        shares: 7,
+        liked: false,
+        gifted: false,
+        src: "",
+        cls: "v3"
+      }
+    ];
+
+    const msgs = [
+      { who: "EthioTik", text: "Welcome to EthioTik Inbox." },
+      { who: "Obsitu", text: "Say hi to Obsitu" }
+    ];
+
+    const funEffects = [
+      { name: "1. None", css: "none", tr: "none" },
+      { name: "2. Neon Pulse", css: "contrast(1.35) saturate(1.8) hue-rotate(25deg)", tr: "scale(1.02)" },
+      { name: "3. Glitch Shift", css: "contrast(1.4) hue-rotate(85deg)", tr: "skewX(2deg)" },
+      { name: "4. Retro Vibe", css: "sepia(0.55) contrast(1.15) saturate(1.35)", tr: "none" },
+      { name: "5. Mirror Flip", css: "contrast(1.1) saturate(1.2)", tr: "scaleX(-1)" },
+      { name: "6. Zoom Beat", css: "brightness(1.08) contrast(1.2)", tr: "scale(1.12)" },
+      { name: "7. Disco Glow", css: "saturate(2.1) brightness(1.1)", tr: "none" },
+      { name: "8. Matrix Tint", css: "hue-rotate(115deg) saturate(1.5)", tr: "none" },
+      { name: "9. Sunset Haze", css: "sepia(0.35) hue-rotate(-20deg) saturate(1.45)", tr: "none" },
+      { name: "10. Cyber Edge", css: "contrast(1.5) saturate(1.6) hue-rotate(180deg)", tr: "none" },
+      { name: "11. Wave Tilt", css: "brightness(1.05) contrast(1.15)", tr: "rotate(-1.5deg) scale(1.04)" },
+      { name: "12. Warm Cinema", css: "sepia(0.28) contrast(1.18) brightness(1.04)", tr: "none" },
+      { name: "13. Cool Frost", css: "hue-rotate(165deg) brightness(1.06)", tr: "none" },
+      { name: "14. Pop Contrast", css: "contrast(1.45) saturate(1.4)", tr: "none" },
+      { name: "15. Soft Dream", css: "blur(0.7px) brightness(1.12) saturate(1.2)", tr: "none" },
+      { name: "16. Vivid Punch", css: "saturate(1.9) contrast(1.25)", tr: "none" },
+      { name: "17. Noir Drama", css: "grayscale(0.95) contrast(1.38)", tr: "none" },
+      { name: "18. Gold Rush", css: "sepia(0.45) brightness(1.08) saturate(1.5)", tr: "none" },
+      { name: "19. Aqua Splash", css: "hue-rotate(140deg) saturate(1.55)", tr: "none" },
+      { name: "20. Violet Night", css: "hue-rotate(250deg) contrast(1.22)", tr: "none" }
+    ];
+
+    const beautyFilters = [
+      { name: "Natural Off", css: "none" },
+      { name: "Beauty Glow", css: "brightness(1.08) contrast(1.05) saturate(1.15)" },
+      { name: "Radiant Skin", css: "brightness(1.11) saturate(1.22) sepia(0.12)" },
+      { name: "Studio Clear", css: "contrast(1.14) brightness(1.05)" },
+      { name: "Soft Portrait", css: "brightness(1.07) sepia(0.16) contrast(1.04)" }
+    ];
+
+    const liveLooks = [
+      { name: "Natural Glow", css: "brightness(1.08) contrast(1.05) saturate(1.15)", tr: "none" },
+      { name: "Radiant Face", css: "brightness(1.12) saturate(1.24) sepia(0.12)", tr: "none" },
+      { name: "Studio Crisp", css: "contrast(1.16) brightness(1.06)", tr: "none" },
+      { name: "Cyber Glow", css: "contrast(1.35) saturate(1.75) hue-rotate(25deg)", tr: "none" },
+      { name: "Mirror Look", css: "brightness(1.08) saturate(1.18)", tr: "scaleX(-1)" },
+      { name: "Gold Aura", css: "sepia(0.35) brightness(1.1) saturate(1.45)", tr: "none" }
+    ];
+
+    const seats5 = [
+      { label: "Host", role: "HOST", active: true, camOn: true, muted: false, coins: 450 },
+      { label: "Guest 1", role: "Guest", active: true, camOn: true, muted: false, coins: 120 },
+      { label: "Guest 2", role: "Guest", active: true, camOn: true, muted: false, coins: 95 },
+      { label: "Guest 3", role: "Guest", active: true, camOn: false, muted: false, coins: 80 },
+      { label: "Guest 4", role: "Guest", active: false, camOn: false, muted: true, coins: 65 }
+    ];
+
+    const joinRequests = ["Obsitu", "Takitti"];
+    const blockedUsers = [];
+
+    const giftCatalog = [
+      { name: "Heart Spark", coins: 10, tier: "basic", tag: "Basic" },
+      { name: "Coffee Cup", coins: 25, tier: "basic", tag: "Basic" },
+      { name: "Oromo Drum", coins: 99, tier: "pro", tag: "Pro" },
+      { name: "Super Push", coins: 199, tier: "pro", tag: "Pro" },
+      { name: "Golden Lion", coins: 999, tier: "vip", tag: "Lion VIP" },
+      { name: "Royal Crown", coins: 1999, tier: "vip", tag: "High Coin" }
+    ];
+
+    const qualities = ["1080p HD", "4K Studio", "720p Fast"];
+    let qIndex = 0;
+    let activeFx = funEffects[0];
+    let activeBeauty = beautyFilters[0];
+    let activeLiveLook = liveLooks[0];
+    let selectedSound = "Original sound - EthioTik";
+    let isRecording = false;
+
+    let liveActive = false;
+    let liveViewerCount = 324;
+    let liveCoinBalance = 1250;
+    let livePushCount = 45;
+    let slowModeOn = false;
+    let focusedSeatIdx = null;
+    let compactSeats = false;
+
+    const pref = {
+      privateAcc: false,
+      downloads: true,
+      dataSaver: false,
+      lang: "Afaan Oromoo"
+    };
+
+    const settingGroups = [
+      {
+        title: "Account & Visibility",
+        rows: [
+          { key: "acc", label: "Account", desc: "Bu'aan isaa: Odeeffannoo account, bilbila/email, fi gosa account eega.", val: () => "Active" },
+          { key: "priv", label: "Private account", desc: "Bu'aan isaa: Yoo ON ta'e, feed keessan namoota hayyaman qofaaf mul'ata.", val: () => pref.privateAcc ? "On" : "Off" }
+        ]
+      },
+      {
+        title: "Interactions & Content",
+        rows: [
+          { key: "dl", label: "Downloads", desc: "Bu'aan isaa: Viidiyoonni akka buufaman (download) hayyamuu/dhoowwuu.", val: () => pref.downloads ? "On" : "Off" },
+          { key: "lang", label: "Language", desc: "Bu'aan isaa: Afaan app keessaa (Afaan Oromoo, Amaaraa, English) filachuuf.", val: () => pref.lang }
+        ]
+      },
+      {
+        title: "Cache & Mobile",
+        rows: [
+          { key: "saver", label: "Data Saver", desc: "Bu'aan isaa: Data mobaayilaa yeroo fayyadamtan MB/data qusachuuf gargaara.", val: () => pref.dataSaver ? "On" : "Off" },
+          { key: "clear", label: "Free up space", desc: "Bu'aan isaa: Cache yeroo test gootan kuufame qulqulleessuun bilbila salphisa.", val: () => "Clear" }
+        ]
+      },
+      {
+        title: "Support & Login",
+        rows: [
+          { key: "safe", label: "Safety & Play Store rules", desc: "Bu'aan isaa: Eegumsa fayyadamaa, privacy, fi ulaagaa Play Store mul'isa.", val: () => "Ready" },
+          { key: "logout", label: "Log out", desc: "Bu'aan isaa: Session ammaa keessaa ba'uun gara account biraatti ce'uuf.", val: () => "Exit" }
+        ]
+      }
+    ];
+
+    let chosenVidUrl = "";
+    let activeStream = null;
+    let camFacing = "user";
+
+    function showNotice(msg) {
+      const el = document.getElementById("miniToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._mt);
+      window._mt = setTimeout(() => { el.style.display = "none"; }, 1400);
+    }
+
+    function openScreen(name) {
+      closeSettings();
+      closeLiveStudio();
+      closeActionSheet();
+      ["home", "friends", "create", "inbox", "profile"].forEach(s => {
+        document.getElementById(s + "Screen").classList.toggle("active", s === name);
+        const btn = document.getElementById("b-" + s);
+        if (btn) btn.classList.toggle("active-b", s === name);
+      });
+      if (name === "create") {
+        startCamera("camBgVideo");
+      } else {
+        stopCamera();
+        document.getElementById("postSheet").classList.remove("open");
+        document.getElementById("studioDrawer").classList.remove("open");
+      }
+    }
+
+    function stopCamera() {
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+      }
+    }
+
+    async function startCamera(targetVidId = "camBgVideo") {
+      const vid = document.getElementById(targetVidId);
+      if (chosenVidUrl && targetVidId === "camBgVideo") {
+        vid.srcObject = null;
+        vid.src = chosenVidUrl;
+        applyVisuals();
+        return;
+      }
+      try {
+        stopCamera();
+        activeStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing }, audio: true });
+        if (vid) vid.srcObject = activeStream;
+        const hostVid = document.getElementById("hostSeatVideo");
+        if (hostVid) hostVid.srcObject = activeStream;
+        applyVisuals();
+        applyLiveVisuals();
+      } catch (e) {
+        showNotice("Camera ready");
+      }
+    }
+
+    function applyVisuals() {
+      const vid = document.getElementById("camBgVideo");
+      if (!vid) return;
+      const parts = [];
+      if (activeBeauty.css !== "none") parts.push(activeBeauty.css);
+      if (activeFx.css !== "none") parts.push(activeFx.css);
+      vid.style.filter = parts.length ? parts.join(" ") : "none";
+      vid.style.transform = activeFx.tr || "none";
+    }
+
+    function applyLiveVisuals() {
+      const hostVid = document.getElementById("hostSeatVideo");
+      if (hostVid) {
+        hostVid.style.filter = activeLiveLook.css || "none";
+        hostVid.style.transform = activeLiveLook.tr || "none";
+      }
+    }
+
+    function cycleQuality() {
+      qIndex = (qIndex + 1) % qualities.length;
+      const btn = document.getElementById("qualityPillBtn");
+      btn.textContent = qualities[qIndex];
+      showNotice("Quality: " + qualities[qIndex]);
+    }
+
+    function flipCamera() {
+      chosenVidUrl = "";
+      camFacing = camFacing === "user" ? "environment" : "user";
+      startCamera(document.getElementById("liveOverlay").classList.contains("open") ? "hostSeatVideo" : "camBgVideo");
+    }
+
+    function toggleRecord() {
+      isRecording = !isRecording;
+      const btn = document.getElementById("shutterBtn");
+      btn.classList.toggle("rec", isRecording);
+      showNotice(isRecording ? "Recording (" + qualities[qIndex] + ")" : "Clip ready");
+      if (!isRecording) openPostSheet();
+    }
+
+    function pickLen(btn, label) {
+      document.querySelectorAll(".cam-len-btn").forEach(b => b.classList.remove("active-len"));
+      btn.classList.add("active-len");
+      showNotice(label);
+    }
+
+    function pickGalleryVid(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      stopCamera();
+      chosenVidUrl = URL.createObjectURL(file);
+      const vid = document.getElementById("camBgVideo");
+      vid.srcObject = null;
+      vid.src = chosenVidUrl;
+      applyVisuals();
+      showNotice("Video loaded");
+    }
+
+    function openStudioDrawer(tab) {
+      document.getElementById("studioDrawer").classList.add("open");
+      setStudioTab(tab);
+    }
+
+    function closeStudioDrawer(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById("studioDrawer").classList.remove("open");
+    }
+
+    function setStudioTab(tab) {
+      ["effects", "beauty", "edit", "sound"].forEach(t => {
+        document.getElementById("stab-" + t).classList.toggle("active-stab", t === tab);
+      });
+      const box = document.getElementById("studioTabContent");
+
+      if (tab === "effects") {
+        box.innerHTML = `
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">20 Fun Effects (Bashannansiisoo):</div>
+          <div class="fx-grid">
+            ${funEffects.map((fx, idx) => `
+              <button class="fx-chip ${activeFx.name === fx.name ? "selected-fx" : ""}" onclick="chooseFx(${idx})">${fx.name}</button>
+            `).join("")}
+          </div>
+        `;
+      } else if (tab === "beauty") {
+        box.innerHTML = `
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Beauty Filters (Nama Bareechisu):</div>
+          <div class="fx-grid">
+            ${beautyFilters.map((bf, idx) => `
+              <button class="fx-chip ${activeBeauty.name === bf.name ? "selected-fx" : ""}" onclick="chooseBeauty(${idx})">${bf.name}</button>
+            `).join("")}
+          </div>
+        `;
+      } else if (tab === "edit") {
+        box.innerHTML = `
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">CapCut Studio Tools:</div>
+          <div class="fx-grid">
+            <button class="fx-chip" onclick="showNotice('Trim / Cut ready')">Trim & Cut</button>
+            <button class="fx-chip" onclick="showNotice('Split clip ready')">Split Clip</button>
+            <button class="fx-chip" onclick="showNotice('Speed 0.5x - 2x')">Speed</button>
+            <button class="fx-chip" onclick="openPostSheet()">Text Overlay</button>
+            <button class="fx-chip" onclick="showNotice('Sticker added')">Stickers</button>
+            <button class="fx-chip" onclick="openPostSheet()">Next / Post</button>
+          </div>
+        `;
+      } else {
+        box.innerHTML = `
+          <div style="font-size:12px; color:var(--text-muted); margin-bottom:8px;">Select Sound / Audio:</div>
+          <div class="fx-grid">
+            ${["Original sound - EthioTik", "Hararghe Acoustic", "Finfinnee Beat", "Oromia Folk Mix", "Afro Studio Vibe", "Calm Instrumental"].map(s => `
+              <button class="fx-chip ${selectedSound === s ? "selected-fx" : ""}" onclick="chooseSound('${s}')">${s}</button>
+            `).join("")}
+          </div>
+        `;
+      }
+    }
+
+    function chooseFx(idx) {
+      activeFx = funEffects[idx];
+      applyVisuals();
+      setStudioTab("effects");
+      showNotice(activeFx.name);
+    }
+
+    function chooseBeauty(idx) {
+      activeBeauty = beautyFilters[idx];
+      applyVisuals();
+      setStudioTab("beauty");
+      showNotice(activeBeauty.name);
+    }
+
+    function chooseSound(s) {
+      selectedSound = s;
+      document.getElementById("soundPillBtn").textContent = s.split(" - ")[0];
+      document.getElementById("postSoundInput").value = s;
+      setStudioTab("sound");
+      showNotice("Sound selected");
+    }
+
+    function openLiveStudio() {
+      document.getElementById("liveOverlay").classList.add("open");
+      updateLiveTopStats();
+      render5Seats();
+      renderRequestsPanel();
+      renderGiftRoom();
+      renderLiveFxGrid();
+      renderBlockedBox();
+      startCamera("hostSeatVideo");
+    }
+
+    function closeLiveStudio() {
+      liveActive = false;
+      focusedSeatIdx = null;
+      document.getElementById("liveStatusText").textContent = "Preview";
+      document.getElementById("goLiveBtn").textContent = "Go LIVE";
+      document.getElementById("liveOverlay").classList.remove("open");
+    }
+
+    function updateGen5Banner() {
+      const topSeat = seats5.reduce((best, curr) => curr.coins > best.coins ? curr : best, seats5[0]);
+      const topEl = document.getElementById("topGifterBadge");
+      if (topEl) topEl.textContent = `Top: ${topSeat.label} (${topSeat.coins}c)`;
+
+      const hostScore = seats5[0].coins + livePushCount;
+      const guestsScore = seats5.slice(1).reduce((sum, s) => sum + s.coins, 0) + 200;
+      const total = Math.max(1, hostScore + guestsScore);
+      const leftPct = Math.min(85, Math.max(15, Math.round((hostScore / total) * 100)));
+      const rightPct = 100 - leftPct;
+
+      const leftBar = document.getElementById("pkLeftBar");
+      const rightBar = document.getElementById("pkRightBar");
+      const labelEl = document.getElementById("pkScoreLabel");
+      if (leftBar) leftBar.style.width = leftPct + "%";
+      if (rightBar) rightBar.style.width = rightPct + "%";
+      if (labelEl) labelEl.textContent = `${leftPct}% : ${rightPct}%`;
+    }
+
+    function updateLiveTopStats() {
+      document.getElementById("liveViewers").textContent = "Viewers: " + liveViewerCount;
+      document.getElementById("liveCoins").textContent = "Coins: " + liveCoinBalance.toLocaleString();
+      document.getElementById("livePushScore").textContent = "Push: " + livePushCount;
+      document.getElementById("reqPanelBtn").textContent = `Requests (${joinRequests.length})`;
+      updateGen5Banner();
+    }
+
+    function render5Seats() {
+      const grid = document.getElementById("seats5Grid");
+      grid.classList.toggle("compact", compactSeats && focusedSeatIdx === null);
+      document.getElementById("exitFocusBtn").style.display = focusedSeatIdx !== null ? "inline-flex" : "none";
+
+      const highestCoins = Math.max(...seats5.map(s => s.coins));
+      const listToShow = focusedSeatIdx !== null
+        ? [{ seat: seats5[focusedSeatIdx], idx: focusedSeatIdx }]
+        : seats5.map((seat, idx) => ({ seat, idx }));
+
+      grid.innerHTML = listToShow.map(({ seat, idx }) => {
+        const isHost = idx === 0;
+        const isFocused = focusedSeatIdx === idx;
+        const isTop = seat.coins === highestCoins && seat.coins > 0;
+        return `
+          <div class="seat-box ${isHost ? "host-seat" : ""} ${seat.active ? "active-guest" : ""} ${isTop ? "top-gifted" : ""} ${isFocused ? "full-focus" : ""}">
+            ${isHost ? `<video id="hostSeatVideo" autoplay playsinline muted style="display:${seat.camOn ? "block" : "none"};"></video>` : ""}
+            <div class="seat-scrim"></div>
+            <div class="seat-top">
+              <span>${seat.label}${isTop ? " ★" : ""}</span>
+              <span class="seat-role ${isHost ? "host-badge" : ""}">${isHost ? "HOST" : (seat.active ? "LIVE" : "Open")}</span>
+            </div>
+            <div style="position:relative; z-index:2; font-size:9.5px; color:#cbd5e1;">
+              ${seat.muted ? "Muted" : "Mic"} · ${seat.coins}c
+            </div>
+            <div class="seat-actions">
+              <button class="mini-seat-btn ${!seat.camOn ? "off" : ""}" onclick="toggleSeatCam(${idx})">${seat.camOn ? "Cam" : "Off"}</button>
+              <button class="mini-seat-btn ${seat.muted ? "off" : ""}" onclick="toggleSeatMute(${idx})">${seat.muted ? "Mute" : "Talk"}</button>
+              <button class="mini-seat-btn" onclick="toggleFocusSeat(${idx})">${isFocused ? "Min" : "Full"}</button>
+              ${!isHost && seat.active ? `
+                <button class="mini-seat-btn warn" onclick="removeFromSeat(${idx})">Out</button>
+                <button class="mini-seat-btn off" onclick="blockSeatUser(${idx})">Blk</button>
+              ` : ""}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const hv = document.getElementById("hostSeatVideo");
+      if (hv && activeStream) hv.srcObject = activeStream;
+      applyLiveVisuals();
+      updateGen5Banner();
+    }
+
+    function toggleSeatCam(idx) {
+      seats5[idx].camOn = !seats5[idx].camOn;
+      if (seatActiveOnCam(idx)) seats5[idx].active = true;
+      render5Seats();
+      showNotice(seats5[idx].label + (seats5[idx].camOn ? " Cam ON" : " Cam OFF"));
+    }
+
+    function seatActiveOnCam(idx) {
+      return idx === 0 || seats5[idx].camOn;
+    }
+
+    function toggleSeatMute(idx) {
+      seats5[idx].muted = !seats5[idx].muted;
+      render5Seats();
+      showNotice(seats5[idx].label + (seats5[idx].muted ? " Muted" : " Mic ON"));
+    }
+
+    function toggleFocusSeat(idx) {
+      focusedSeatIdx = focusedSeatIdx === idx ? null : idx;
+      render5Seats();
+    }
+
+    function clearFocusedSeat() {
+      focusedSeatIdx = null;
+      render5Seats();
+    }
+
+    function toggleGridCompact() {
+      focusedSeatIdx = null;
+      compactSeats = !compactSeats;
+      render5Seats();
+    }
+
+    function removeFromSeat(idx) {
+      const removedName = seats5[idx].label;
+      seats5[idx].label = "Guest " + idx;
+      seats5[idx].active = false;
+      seats5[idx].camOn = false;
+      seats5[idx].muted = true;
+      if (focusedSeatIdx === idx) focusedSeatIdx = null;
+      render5Seats();
+      renderGiftRoom();
+      showNotice(removedName + " removed from seat");
+    }
+
+    function blockSeatUser(idx) {
+      const name = seats5[idx].label;
+      if (!blockedUsers.includes(name)) blockedUsers.push(name);
+      removeFromSeat(idx);
+      renderBlockedBox();
+      showNotice(name + " Blocked");
+    }
+
+    function unblockUser(name) {
+      const i = blockedUsers.indexOf(name);
+      if (i !== -1) blockedUsers.splice(i, 1);
+      renderBlockedBox();
+      showNotice(name + " Unblocked");
+    }
+
+    function renderBlockedBox() {
+      const box = document.getElementById("blockedUsersBox");
+      if (!box) return;
+      if (!blockedUsers.length) {
+        box.innerHTML = `<div style="color:var(--text-muted);">Blocked users: None</div>`;
+        return;
+      }
+      box.innerHTML = `
+        <div style="font-weight:700; margin-bottom:4px; color:#fda4af;">Blocked Users:</div>
+        ${blockedUsers.map(u => `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:4px 0;">
+            <span>${u}</span>
+            <button class="hdr-chip-btn" onclick="unblockUser('${u}')">Unblock</button>
+          </div>
+        `).join("")}
+      `;
+    }
+
+    function viewerRequestSeat() {
+      const inp = document.getElementById("viewerReqName");
+      const name = inp.value.trim();
+      if (!name) return;
+      if (blockedUsers.includes(name)) {
+        showNotice(name + " is blocked");
+        return;
+      }
+      if (!joinRequests.includes(name)) joinRequests.push(name);
+      inp.value = "";
+      updateLiveTopStats();
+      renderRequestsPanel();
+      showNotice(name + " requested seat");
+    }
+
+    function acceptRequest(reqIdx) {
+      const name = joinRequests[reqIdx];
+      joinRequests.splice(reqIdx, 1);
+      const openIdx = seats5.findIndex((s, i) => i > 0 && !s.active);
+      const targetIdx = openIdx !== -1 ? openIdx : 1;
+      seats5[targetIdx].label = name;
+      seats5[targetIdx].active = true;
+      seats5[targetIdx].camOn = true;
+      seats5[targetIdx].muted = false;
+      updateLiveTopStats();
+      render5Seats();
+      renderRequestsPanel();
+      renderGiftRoom();
+      appendLiveChat("Mod", `${name} accepted into Seat ${targetIdx + 1}`);
+      showNotice(name + " Accepted");
+    }
+
+    function declineRequest(reqIdx) {
+      const name = joinRequests[reqIdx];
+      joinRequests.splice(reqIdx, 1);
+      updateLiveTopStats();
+      renderRequestsPanel();
+      showNotice(name + " Declined");
+    }
+
+    function renderRequestsPanel() {
+      const box = document.getElementById("requestsListBox");
+      if (!box) return;
+      if (!joinRequests.length) {
+        box.innerHTML = `<div style="font-size:12px; color:var(--text-muted);">No pending seat requests.</div>`;
+        return;
+      }
+      box.innerHTML = joinRequests.map((name, idx) => `
+        <div class="req-row">
+          <span style="font-size:12.5px; font-weight:700;">${name}</span>
+          <div style="display:flex; gap:6px;">
+            <button class="cam-side-action" style="border-color:rgba(16,185,129,0.6); color:#6ee7b7;" onclick="acceptRequest(${idx})">Accept</button>
+            <button class="cam-side-action" style="border-color:rgba(244,63,94,0.55); color:#fda4af;" onclick="declineRequest(${idx})">Decline</button>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function toggleLivePanel(which) {
+      ["requests", "gifts", "fx", "mods"].forEach(p => {
+        const id = "live" + p.charAt(0).toUpperCase() + p.slice(1) + "Panel";
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("open", p === which && !el.classList.contains("open"));
+      });
+    }
+
+    function renderGiftRoom() {
+      const sel = document.getElementById("giftTargetSelect");
+      if (sel) {
+        sel.innerHTML = seats5.map((s, i) => `<option value="${i}">${s.label}</option>`).join("");
+      }
+      const grid = document.getElementById("giftCatalogGrid");
+      if (!grid) return;
+      grid.innerHTML = giftCatalog.map((g, idx) => `
+        <button class="fx-chip" onclick="sendCatalogGift(${idx})">
+          <div style="font-weight:800;">${g.name}</div>
+          <div style="color:#fcd34d; font-size:10.5px; margin-top:2px;">${g.coins} Coins</div>
+          <span class="gift-tier-badge tier-${g.tier}">${g.tag}</span>
+        </button>
+      `).join("");
+    }
+
+    function sendCatalogGift(idx) {
+      const gift = giftCatalog[idx];
+      const targetIdx = Number(document.getElementById("giftTargetSelect").value || 0);
+      if (liveCoinBalance < gift.coins) {
+        showNotice("Coins hin ga'u! +500 Coins tuqaa");
+        return;
+      }
+      liveCoinBalance -= gift.coins;
+      seats5[targetIdx].coins += gift.coins;
+      livePushCount += Math.max(5, Math.round(gift.coins / 25));
+      updateLiveTopStats();
+      render5Seats();
+      appendLiveChat("Gift", `${gift.name} (${gift.coins} Coins) -> ${seats5[targetIdx].label}`);
+      showNotice(gift.name + " -> " + seats5[targetIdx].label);
+    }
+
+    function topUpCoins(amount) {
+      liveCoinBalance += amount;
+      updateLiveTopStats();
+      showNotice("+" + amount + " Coins added");
+    }
+
+    function sendLivePush() {
+      livePushCount += 10;
+      updateLiveTopStats();
+      appendLiveChat("Push", "+10 Push sent in 5-Seat LIVE room!");
+      showNotice("Push +10");
+    }
+
+    function renderLiveFxGrid() {
+      const grid = document.getElementById("liveFxGrid");
+      if (!grid) return;
+      grid.innerHTML = liveLooks.map((lk, idx) => `
+        <button class="fx-chip ${activeLiveLook.name === lk.name ? "selected-fx" : ""}" onclick="chooseLiveLook(${idx})">${lk.name}</button>
+      `).join("");
+    }
+
+    function chooseLiveLook(idx) {
+      activeLiveLook = liveLooks[idx];
+      applyLiveVisuals();
+      renderLiveFxGrid();
+      showNotice("LIVE Look: " + activeLiveLook.name);
+    }
+
+    function toggleGoLive() {
+      liveActive = !liveActive;
+      document.getElementById("liveStatusText").textContent = liveActive ? "LIVE Now" : "Preview";
+      document.getElementById("goLiveBtn").textContent = liveActive ? "End LIVE" : "Go LIVE";
+      if (liveActive) {
+        liveViewerCount += 25;
+        updateLiveTopStats();
+      }
+      showNotice(liveActive ? "5-Seat LIVE Active" : "LIVE ended");
+    }
+
+    function toggleSlowMode() {
+      slowModeOn = !slowModeOn;
+      document.getElementById("slowModeBtn").textContent = "Slow Mode: " + (slowModeOn ? "ON" : "OFF");
+      showNotice("Slow Mode: " + (slowModeOn ? "ON" : "OFF"));
+    }
+
+    function pinLiveNotice() {
+      appendLiveChat("Pinned Rule", "Naamusa, kabaja, fi seera LIVE eegaa!");
+      showNotice("Notice pinned");
+    }
+
+    function clearLiveChat() {
+      document.getElementById("liveChatBox").innerHTML = "";
+      showNotice("Chat cleared");
+    }
+
+    function appendLiveChat(who, text) {
+      const box = document.getElementById("liveChatBox");
+      const div = document.createElement("div");
+      const color = who === "Host" ? "#fcd34d" : (who === "Guest" ? "#7dd3fc" : (who === "Gift" ? "#f59e0b" : "#6ee7b7"));
+      div.innerHTML = `<strong style="color:${color};">[${who}]:</strong> ${text}`;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+    window.appendLiveChat = appendLiveChat;
+
+    function sendLiveChat() {
+      const inp = document.getElementById("liveChatInput");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      const role = document.getElementById("chatSpeakerRole").value;
+      appendLiveChat(role, txt);
+      if (typeof window.syncLiveChatToFirestore === "function") {
+        window.syncLiveChatToFirestore(role, txt);
+      }
+      inp.value = "";
+    }
+
+    function openPostSheet() {
+      if (!document.getElementById("postSoundInput").value) {
+        document.getElementById("postSoundInput").value = selectedSound;
+      }
+      document.getElementById("postSheet").classList.add("open");
+    }
+
+    function closePostSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById("postSheet").classList.remove("open");
+    }
+
+    function publishPost() {
+      const cap = document.getElementById("postTitleInput").value.trim() || "New short video #EthioTik";
+      const snd = document.getElementById("postSoundInput").value.trim() || selectedSound;
+      const localSrc = chosenVidUrl;
+
+      posts.unshift({
+        author: "EthioTik User",
+        caption: cap + " [" + qualities[qIndex] + "]",
+        sound: snd,
+        likes: 1,
+        comments: 0,
+        commentList: [],
+        gifts: 0,
+        saved: 0,
+        shares: 0,
+        liked: false,
+        gifted: false,
+        src: localSrc,
+        cls: ""
+      });
+
+      if (typeof window.publishCloudPost === "function") {
+        window.publishCloudPost({
+          caption: cap,
+          sound: snd,
+          quality: qualities[qIndex],
+          localSrc
+        });
+      }
+
+      chosenVidUrl = "";
+      document.getElementById("galleryVid").value = "";
+      document.getElementById("postTitleInput").value = "";
+      document.getElementById("postSheet").classList.remove("open");
+
+      renderFeed();
+      renderProfileGrid();
+      openScreen("home");
+      showNotice("Posted");
+    }
+
+    function toggleSearchBar() {
+      const wrap = document.getElementById("searchBarWrap");
+      wrap.classList.toggle("open");
+      if (wrap.classList.contains("open")) {
+        document.getElementById("feedSearchInput").focus();
+      }
+    }
+
+    function clearFeedSearch() {
+      document.getElementById("feedSearchInput").value = "";
+      document.getElementById("searchBarWrap").classList.remove("open");
+      renderFeed();
+    }
+
+    function openCommentsSheet(postIdx) {
+      const p = posts[postIdx];
+      document.getElementById("actionSheetTitle").textContent = `Comments (${p.comments})`;
+      document.getElementById("actionSheetBody").innerHTML = `
+        <div style="max-height:180px; overflow-y:auto; margin-bottom:10px;">
+          ${(p.commentList || []).length
+            ? p.commentList.map(c => `<div style="padding:6px 0; border-bottom:1px solid var(--border-soft); font-size:13px;">${c}</div>`).join("")
+            : `<div style="color:var(--text-muted); font-size:12.5px;">No comments yet.</div>`}
+        </div>
+        <div style="display:flex; gap:6px;">
+          <input id="newCommentInput" class="field" style="margin:0; flex:1;" type="text" placeholder="Add a comment..." />
+          <button class="post-submit" style="width:auto; padding:0 14px;" onclick="addPostComment(${postIdx})">Post</button>
+        </div>
+      `;
+      document.getElementById("actionSheet").classList.add("open");
+    }
+
+    function addPostComment(postIdx) {
+      const inp = document.getElementById("newCommentInput");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      posts[postIdx].commentList = posts[postIdx].commentList || [];
+      posts[postIdx].commentList.push(txt);
+      posts[postIdx].comments += 1;
+      renderFeed();
+      openCommentsSheet(postIdx);
+      showNotice("Comment added");
+    }
+
+    function openShareSheet(postIdx) {
+      const p = posts[postIdx];
+      document.getElementById("actionSheetTitle").textContent = "Share Video";
+      document.getElementById("actionSheetBody").innerHTML = `
+        <div style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">${p.author} — ${p.caption}</div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="post-submit" style="flex:1;" onclick="confirmShare(${postIdx}, 'Link copied')">Copy Link</button>
+          <button class="cam-side-action" style="flex:1;" onclick="confirmShare(${postIdx}, 'Shared to Friends')">Send to Friends</button>
+        </div>
+      `;
+      document.getElementById("actionSheet").classList.add("open");
+    }
+
+    function confirmShare(postIdx, label) {
+      posts[postIdx].shares += 1;
+      renderFeed();
+      closeActionSheet();
+      showNotice(label);
+    }
+
+    function closeActionSheet(e) {
+      if (e && e.target !== e.currentTarget) return;
+      document.getElementById("actionSheet").classList.remove("open");
+    }
+
+    function selectTopTab(btn, label) {
+      document.querySelectorAll(".top-tab").forEach(t => t.classList.remove("active-top"));
+      btn.classList.add("active-top");
+      showNotice(label);
+    }
+
+    function selectPill(btn, label) {
+      document.querySelectorAll(".pill").forEach(p => p.classList.remove("active-pill"));
+      btn.classList.add("active-pill");
+      showNotice(label);
+    }
+
+    function renderInbox() {
+      const box = document.getElementById("inboxThread");
+      box.innerHTML = msgs.map(m => `
+        <div class="chat-row">
+          <div class="chat-ava">${m.who.slice(0, 2).toUpperCase()}</div>
+          <div>
+            <div class="chat-name">${m.who}</div>
+            <div class="chat-sub">${m.text}</div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function sendInboxMsg() {
+      const inp = document.getElementById("chatField");
+      const txt = inp.value.trim();
+      if (!txt) return;
+      msgs.push({ who: "You", text: txt });
+      inp.value = "";
+      renderInbox();
+    }
+
+    function switchProfTab(btn, tabName) {
+      document.querySelectorAll(".prof-tab").forEach(t => t.classList.remove("active-ptab"));
+      btn.classList.add("active-ptab");
+      showNotice(tabName);
+    }
+
+    function renderProfileGrid() {
+      const grid = document.getElementById("profileGrid");
+      grid.innerHTML = posts.map(p => `
+        <div class="grid-tile">
+          ${p.src ? `<video src="${p.src}" muted playsinline></video>` : ""}
+          <span class="tile-cap">${p.caption}</span>
+        </div>
+      `).join("");
+    }
+    window.renderProfileGrid = renderProfileGrid;
+
+    function renderFeed() {
+      const box = document.getElementById("homeFeed");
+      const qEl = document.getElementById("feedSearchInput");
+      const query = qEl ? qEl.value.trim().toLowerCase() : "";
+
+      const filtered = posts
+        .map((p, i) => ({ p, i }))
+        .filter(({ p }) => !query || (p.author + " " + p.caption + " " + p.sound).toLowerCase().includes(query));
+
+      const items = filtered.length ? filtered : posts.map((p, i) => ({ p, i }));
+
+      box.innerHTML = items.map(({ p, i }) => `
+        <div class="feed-item ${p.cls}">
+          ${p.src ? `<video src="${p.src}" autoplay loop muted playsinline></video>` : ""}
+          <div class="feed-grad"></div>
+
+          <div class="feed-info">
+            <div class="feed-author">${p.author}</div>
+            <div class="feed-caption">${p.caption}</div>
+            <div class="feed-sound">Sound: ${p.sound}</div>
+          </div>
+
+          <div class="right-rail">
+            <button class="rail-btn ${p.liked ? "liked" : ""}" onclick="toggleLike(${i})">
+              <span class="rail-sym">♥</span>
+              <span class="rail-count">${p.likes}</span>
+            </button>
+            <button class="rail-btn" onclick="openCommentsSheet(${i})">
+              <span class="rail-sym">✎</span>
+              <span class="rail-count">${p.comments}</span>
+            </button>
+            <button class="rail-btn ${p.gifted ? "gifted" : ""}" onclick="sendGift(${i})">
+              <span class="rail-sym">✦</span>
+              <span class="rail-count">${p.gifts}</span>
+            </button>
+            <button class="rail-btn" onclick="showNotice('Saved')">
+              <span class="rail-sym">❖</span>
+              <span class="rail-count">${p.saved}</span>
+            </button>
+            <button class="rail-btn" onclick="openShareSheet(${i})">
+              <span class="rail-sym">➤</span>
+              <span class="rail-count">${p.shares}</span>
+            </button>
+          </div>
+        </div>
+      `).join("");
+
+      const totalLikes = posts.reduce((sum, x) => sum + (x.liked ? 1 : 0), 0);
+      document.getElementById("profLikes").textContent = totalLikes;
+    }
+    window.renderFeed = renderFeed;
+    window.posts = posts;
+
+    function toggleLike(i) {
+      posts[i].liked = !posts[i].liked;
+      posts[i].likes += posts[i].liked ? 1 : -1;
+      renderFeed();
+    }
+
+    function sendGift(i) {
+      posts[i].gifts += 1;
+      posts[i].gifted = true;
+      renderFeed();
+      showNotice("Gift sent");
+    }
+
+    function openSettings() {
+      renderSettings();
+      document.getElementById("settingsOverlay").classList.add("open");
+    }
+
+    function closeSettings() {
+      document.getElementById("settingsOverlay").classList.remove("open");
+    }
+
+    function renderSettings() {
+      const box = document.getElementById("settingsList");
+      box.innerHTML = settingGroups.map(g => `
+        <div class="set-sec-title">${g.title}</div>
+        <div class="set-card">
+          ${g.rows.map(r => `
+            <button class="set-item" onclick="handleSettingClick('${r.key}')">
+              <div>
+                <div class="set-item-title">${r.label}</div>
+                <div class="set-item-desc">${r.desc}</div>
+              </div>
+              <span class="set-val">${r.val()}</span>
+            </button>
+          `).join("")}
+        </div>
+      `).join("");
+    }
+
+    function handleSettingClick(key) {
+      if (key === "priv") {
+        pref.privateAcc = !pref.privateAcc;
+        showNotice("Private account: " + (pref.privateAcc ? "On" : "Off"));
+      } else if (key === "dl") {
+        pref.downloads = !pref.downloads;
+        showNotice("Downloads: " + (pref.downloads ? "On" : "Off"));
+      } else if (key === "saver") {
+        pref.dataSaver = !pref.dataSaver;
+        showNotice("Data Saver: " + (pref.dataSaver ? "On" : "Off"));
+      } else if (key === "lang") {
+        const list = ["Afaan Oromoo", "Amharic", "English"];
+        pref.lang = list[(list.indexOf(pref.lang) + 1) % list.length];
+        showNotice("Language: " + pref.lang);
+      } else if (key === "clear") {
+        showNotice("Cache cleared");
+      } else if (key === "logout") {
+        showNotice("Logged out");
+      } else {
+        showNotice("Ready");
+      }
+      renderSettings();
+    }
+
+    renderFeed();
+    renderInbox();
+    renderProfileGrid();
+  </script>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js";
+    import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      onSnapshot,
+      collection,
+      addDoc,
+      query,
+      orderBy
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js";
+    import {
+      getStorage,
+      ref,
+      uploadBytes,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/11.6.0/firebase-storage.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyAbxviFOZlvUglOlmMFULPxZEF2o9frxtU",
+      authDomain: "ethiotik-e92f5.firebaseapp.com",
+      projectId: "ethiotik-e92f5",
+      storageBucket: "ethiotik-e92f5.firebasestorage.app",
+      messagingSenderId: "119940116438",
+      appId: "1:119940116438:web:fee8c7ff47b6eb412d3e77",
+      measurementId: "G-22252TBZVM"
+    };
+
+    const ethioApp = initializeApp(firebaseConfig);
+    const ethioAuth = getAuth(ethioApp);
+    const ethioDb = getFirestore(ethioApp);
+    const ethioStorage = getStorage(ethioApp);
+
+    signInAnonymously(ethioAuth).catch((err) => {
+      console.error("EthioTik Firebase Auth error:", err);
+    });
+
+    onAuthStateChanged(ethioAuth, (user) => {
+      if (!user) return;
+
+      const ethioUid = user.uid;
+      console.log("EthioTik Firebase connected. UID:", ethioUid);
+
+      const roomRef = doc(ethioDb, "live_rooms", "main_room");
+      setDoc(roomRef, { lastActiveUid: ethioUid, updatedAt: Date.now() }, { merge: true }).catch((err) => {
+        console.error("EthioTik room sync error:", err);
+      });
+
+      const msgQuery = query(collection(ethioDb, "live_rooms", "main_room", "messages"), orderBy("createdAt", "asc"));
+      onSnapshot(msgQuery, (snap) => {
+        const box = document.getElementById("liveChatBox");
+        if (!box) return;
+        const docs = snap.docs.map(d => d.data());
+        if (!docs.length) return;
+
+        const existingCount = Number(box.dataset.cloudCount || 0);
+        if (docs.length > existingCount) {
+          const newDocs = docs.slice(existingCount);
+          newDocs.forEach(m => {
+            if (typeof window.appendLiveChat === "function") {
+              window.appendLiveChat(m.role || "Viewer", m.text || "");
+            }
+          });
+          box.dataset.cloudCount = String(docs.length);
+        }
+      });
+
+      window.syncLiveChatToFirestore = async (role, text) => {
+        try {
+          await addDoc(collection(ethioDb, "live_rooms", "main_room", "messages"), {
+            uid: ethioUid,
+            role,
+            text,
+            createdAt: Date.now()
+          });
+        } catch (err) {
+          console.error("EthioTik chat sync error:", err);
+        }
+      };
+
+      window.publishCloudPost = async ({ caption, sound, quality, localSrc }) => {
+        try {
+          let finalSrc = "";
+          if (localSrc && localSrc.startsWith("blob:")) {
+            const resp = await fetch(localSrc);
+            const blob = await resp.blob();
+            const fileRef = ref(ethioStorage, `videos/${ethioUid}/${Date.now()}.mp4`);
+            await uploadBytes(fileRef, blob);
+            finalSrc = await getDownloadURL(fileRef);
+          } else if (localSrc) {
+            finalSrc = localSrc;
+          }
+
+          await addDoc(collection(ethioDb, "posts"), {
+            uid: ethioUid,
+            author: "EthioTik User",
+            caption: `${caption} [${quality}]`,
+            sound,
+            likes: 1,
+            comments: 0,
+            commentList: [],
+            gifts: 0,
+            saved: 0,
+            shares: 0,
+            src: finalSrc,
+            cls: "",
+            createdAt: Date.now()
+          });
+        } catch (err) {
+          console.error("EthioTik cloud post error:", err);
+        }
+      };
+
+      const postsQuery = query(collection(ethioDb, "posts"), orderBy("createdAt", "desc"));
+      onSnapshot(postsQuery, (snap) => {
+        if (!snap.docs.length || !Array.isArray(window.posts)) return;
+        const cloudPosts = snap.docs.map(d => ({
+          id: d.id,
+          liked: false,
+          gifted: false,
+          ...d.data()
+        }));
+
+        const cloudIds = new Set(cloudPosts.map(p => p.caption + "_" + p.createdAt));
+        const localOnly = window.posts.filter(p => !cloudIds.has(p.caption + "_" + p.createdAt));
+        window.posts.splice(0, window.posts.length, ...cloudPosts, ...localOnly);
+        if (typeof window.renderFeed === "function") window.renderFeed();
+        if (typeof window.renderProfileGrid === "function") window.renderProfileGrid();
+      });
+    });
+  </script>
+</body>
+</html>
