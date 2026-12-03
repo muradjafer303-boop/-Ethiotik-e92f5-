@@ -1,0 +1,12 @@
+{
+  "background_color": "#431010",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "EthioTik",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "EthioTik",
+  "start_url": "/",
+  "theme_color": "#66a116",
+  "description": "EthioTik live video and feed app"
+}
