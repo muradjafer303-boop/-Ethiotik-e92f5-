@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>EthioTik — 5-Seat 5th-Gen LIVE, Requests & Block</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#05070c" />
   <style>
     :root {
       --bg-main: #05070c;
@@ -1249,6 +1251,7 @@
     <!-- LIVE ROOM CONTROLS -->
     <div class="live-controls-row">
       <button id="goLiveBtn" class="post-submit" style="flex:1; min-width:92px;" onclick="toggleGoLive()">Go LIVE</button>
+      <button id="liveCallBtn" class="cam-side-action" style="border-color:rgba(56,189,248,0.65); color:#7dd3fc;" onclick="toggleLivePeerCall()">Join Live Call</button>
       <button id="reqPanelBtn" class="cam-side-action" style="border-color:rgba(16,185,129,0.6); color:#6ee7b7;" onclick="toggleLivePanel('requests')">Requests (2)</button>
       <button class="cam-side-action" style="border-color:rgba(245,158,11,0.6); color:#fcd34d;" onclick="toggleLivePanel('gifts')">Gift Room</button>
       <button id="exitFocusBtn" class="cam-side-action" style="display:none;" onclick="clearFocusedSeat()">All 5</button>
@@ -1567,6 +1570,7 @@
     let slowModeOn = false;
     let focusedSeatIdx = null;
     let compactSeats = false;
+    let peerCallJoined = false;
 
     const pref = {
       privateAcc: false,
@@ -1818,6 +1822,32 @@
       document.getElementById("liveStatusText").textContent = "Preview";
       document.getElementById("goLiveBtn").textContent = "Go LIVE";
       document.getElementById("liveOverlay").classList.remove("open");
+      if (typeof window.leaveEthioLivePeerCall === "function") {
+        window.leaveEthioLivePeerCall();
+      }
+      peerCallJoined = false;
+      const callBtn = document.getElementById("liveCallBtn");
+      if (callBtn) callBtn.textContent = "Join Live Call";
+    }
+
+    function toggleLivePeerCall() {
+      if (!peerCallJoined) {
+        if (typeof window.joinEthioLivePeerCall === "function") {
+          window.joinEthioLivePeerCall();
+          peerCallJoined = true;
+          document.getElementById("liveCallBtn").textContent = "Leave Call";
+          showNotice("Connecting LIVE video/audio...");
+        } else {
+          showNotice("Signaling loading...");
+        }
+      } else {
+        if (typeof window.leaveEthioLivePeerCall === "function") {
+          window.leaveEthioLivePeerCall();
+        }
+        peerCallJoined = false;
+        document.getElementById("liveCallBtn").textContent = "Join Live Call";
+        showNotice("Left LIVE call");
+      }
     }
 
     function updateGen5Banner() {
@@ -1863,7 +1893,10 @@
         const isTop = seat.coins === highestCoins && seat.coins > 0;
         return `
           <div class="seat-box ${isHost ? "host-seat" : ""} ${seat.active ? "active-guest" : ""} ${isTop ? "top-gifted" : ""} ${isFocused ? "full-focus" : ""}">
-            ${isHost ? `<video id="hostSeatVideo" autoplay playsinline muted style="display:${seat.camOn ? "block" : "none"};"></video>` : ""}
+            ${isHost
+              ? `<video id="hostSeatVideo" autoplay playsinline muted style="display:${seat.camOn ? "block" : "none"};"></video>`
+              : `<video id="peerSeatVideo_${idx}" autoplay playsinline style="display:${seat.camOn ? "block" : "none"};"></video>`
+            }
             <div class="seat-scrim"></div>
             <div class="seat-top">
               <span>${seat.label}${isTop ? " ★" : ""}</span>
@@ -1887,6 +1920,9 @@
 
       const hv = document.getElementById("hostSeatVideo");
       if (hv && activeStream) hv.srcObject = activeStream;
+      if (typeof window.reattachRemoteStreams === "function") {
+        window.reattachRemoteStreams();
+      }
       applyLiveVisuals();
       updateGen5Banner();
     }
@@ -2102,6 +2138,11 @@
       if (liveActive) {
         liveViewerCount += 25;
         updateLiveTopStats();
+        if (!peerCallJoined && typeof window.joinEthioLivePeerCall === "function") {
+          window.joinEthioLivePeerCall();
+          peerCallJoined = true;
+          document.getElementById("liveCallBtn").textContent = "Leave Call";
+        }
       }
       showNotice(liveActive ? "5-Seat LIVE Active" : "LIVE ended");
     }
@@ -2473,6 +2514,178 @@
     const ethioDb = getFirestore(ethioApp);
     const ethioStorage = getStorage(ethioApp);
 
+    const rtcConfig = {
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }]
+    };
+
+    let localCallStream = null;
+    const peerConnections = new Map();
+    const remoteStreams = new Map();
+    let callUnsubscribers = [];
+    let currentUid = null;
+
+    function attachRemoteVideoToSeat(remoteUid, stream) {
+      remoteStreams.set(remoteUid, stream);
+      const seatIndices = [1, 2, 3, 4];
+      const assigned = new Map();
+      Array.from(remoteStreams.keys()).forEach((uid, idx) => {
+        if (seatIndices[idx]) assigned.set(uid, seatIndices[idx]);
+      });
+      const targetSeat = assigned.get(remoteUid);
+      if (targetSeat) {
+        seats5[targetSeat].active = true;
+        seats5[targetSeat].camOn = true;
+        seats5[targetSeat].muted = false;
+        render5Seats();
+        const vid = document.getElementById("peerSeatVideo_" + targetSeat);
+        if (vid) {
+          vid.srcObject = stream;
+          vid.play().catch(() => {});
+        }
+      }
+    }
+
+    window.reattachRemoteStreams = () => {
+      const seatIndices = [1, 2, 3, 4];
+      Array.from(remoteStreams.entries()).forEach(([uid, stream], idx) => {
+        const sIdx = seatIndices[idx];
+        if (sIdx) {
+          const vid = document.getElementById("peerSeatVideo_" + sIdx);
+          if (vid && vid.srcObject !== stream) {
+            vid.srcObject = stream;
+            vid.play().catch(() => {});
+          }
+        }
+      });
+    };
+
+    async function createPeerForRemote(remoteUid, isCaller) {
+      if (peerConnections.has(remoteUid) || !currentUid || remoteUid === currentUid) return peerConnections.get(remoteUid);
+
+      const pc = new RTCPeerConnection(rtcConfig);
+      peerConnections.set(remoteUid, pc);
+
+      if (localCallStream) {
+        localCallStream.getTracks().forEach(track => pc.addTrack(track, localCallStream));
+      }
+
+      pc.ontrack = (event) => {
+        if (event.streams && event.streams[0]) {
+          attachRemoteVideoToSeat(remoteUid, event.streams[0]);
+        }
+      };
+
+      const pairId = [currentUid, remoteUid].sort().join("_");
+      const signalCol = collection(ethioDb, "live_rooms", "main_room", "signals");
+
+      pc.onicecandidate = async (event) => {
+        if (event.candidate) {
+          await addDoc(signalCol, {
+            pairId,
+            from: currentUid,
+            to: remoteUid,
+            type: "ice",
+            candidate: event.candidate.toJSON(),
+            createdAt: Date.now()
+          }).catch(() => {});
+        }
+      };
+
+      if (isCaller) {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        await addDoc(signalCol, {
+          pairId,
+          from: currentUid,
+          to: remoteUid,
+          type: "offer",
+          sdp: offer.sdp,
+          createdAt: Date.now()
+        }).catch(() => {});
+      }
+
+      return pc;
+    }
+
+    window.joinEthioLivePeerCall = async () => {
+      if (!currentUid) return;
+      try {
+        localCallStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        const hv = document.getElementById("hostSeatVideo");
+        if (hv) hv.srcObject = localCallStream;
+      } catch (e) {
+        console.warn("EthioTik media fallback:", e);
+      }
+
+      const participantsCol = collection(ethioDb, "live_rooms", "main_room", "participants");
+      await setDoc(doc(participantsCol, currentUid), {
+        uid: currentUid,
+        joinedAt: Date.now()
+      });
+
+      const unsubPart = onSnapshot(participantsCol, (snap) => {
+        snap.docs.forEach(d => {
+          const peerUid = d.id;
+          if (peerUid && peerUid !== currentUid && !peerConnections.has(peerUid)) {
+            const shouldOffer = currentUid < peerUid;
+            createPeerForRemote(peerUid, shouldOffer);
+          }
+        });
+      });
+
+      const signalCol = collection(ethioDb, "live_rooms", "main_room", "signals");
+      const unsubSig = onSnapshot(signalCol, async (snap) => {
+        for (const change of snap.docChanges()) {
+          if (change.type !== "added") continue;
+          const data = change.doc.data();
+          if (data.to !== currentUid || !data.from) continue;
+
+          const pc = await createPeerForRemote(data.from, false);
+          if (!pc) continue;
+
+          if (data.type === "offer" && data.sdp) {
+            await pc.setRemoteDescription(new RTCSessionDescription({ type: "offer", sdp: data.sdp }));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            await addDoc(signalCol, {
+              pairId: data.pairId,
+              from: currentUid,
+              to: data.from,
+              type: "answer",
+              sdp: answer.sdp,
+              createdAt: Date.now()
+            }).catch(() => {});
+          } else if (data.type === "answer" && data.sdp) {
+            if (!pc.currentRemoteDescription) {
+              await pc.setRemoteDescription(new RTCSessionDescription({ type: "answer", sdp: data.sdp }));
+            }
+          } else if (data.type === "ice" && data.candidate) {
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+            } catch (_) {}
+          }
+        }
+      });
+
+      callUnsubscribers.push(unsubPart, unsubSig);
+    };
+
+    window.leaveEthioLivePeerCall = () => {
+      callUnsubscribers.forEach(fn => {
+        try { fn(); } catch (_) {}
+      });
+      callUnsubscribers = [];
+      peerConnections.forEach(pc => {
+        try { pc.close(); } catch (_) {}
+      });
+      peerConnections.clear();
+      remoteStreams.clear();
+      if (localCallStream) {
+        localCallStream.getTracks().forEach(t => t.stop());
+        localCallStream = null;
+      }
+    };
+
     signInAnonymously(ethioAuth).catch((err) => {
       console.error("EthioTik Firebase Auth error:", err);
     });
@@ -2481,6 +2694,7 @@
       if (!user) return;
 
       const ethioUid = user.uid;
+      currentUid = ethioUid;
       console.log("EthioTik Firebase connected. UID:", ethioUid);
 
       const roomRef = doc(ethioDb, "live_rooms", "main_room");
