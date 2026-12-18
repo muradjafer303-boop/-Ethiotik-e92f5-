@@ -46,12 +46,12 @@
     .search-bar-wrap { display: none; padding: 0 12px 8px; z-index: 24; }
     .search-bar-wrap.open { display: flex; gap: 6px; }
 
-    .home-feed { flex: 1; overflow-y: auto; scroll-snap-type: y mandatory; }
+    .home-feed { flex: 1; min-height: 0; overflow-y: auto; scroll-snap-type: y mandatory; }
     .feed-item {
       position: relative; width: 100%; height: calc(100vh - 64px);
-      scroll-snap-align: start; background: #000; overflow: hidden;
+      scroll-snap-align: start; background: var(--surface); overflow: hidden;
     }
-    .feed-item video, .feed-item img.feed-photo { width: 100%; height: 100%; object-fit: cover; }
+    .feed-item video, .feed-item img.feed-photo { width: 100%; height: 100%; object-fit: cover; display: block; }
     .feed-top-badges { position: absolute; top: 58px; left: 12px; right: 12px; display: flex; gap: 8px; z-index: 12; }
     .follow-inline-btn, .sound-badge-float {
       background: rgba(13,19,32,0.82); border: 1px solid var(--border); color: #fff;
@@ -90,7 +90,7 @@
       padding: 12px 14px; background: var(--surface); border-bottom: 1px solid var(--border);
     }
     .sub-title { font-size: 15px; font-weight: 900; }
-    .sub-body { flex: 1; overflow-y: auto; padding: 12px; }
+    .sub-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; }
     .panel { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 12px; margin-bottom: 10px; }
 
     .chip-strip { display: flex; gap: 6px; overflow-x: auto; padding: 8px 12px; scrollbar-width: none; }
@@ -186,7 +186,7 @@
     .prof-tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-bottom: 1px solid var(--border); }
     .prof-tab { background: none; border: none; border-bottom: 2px solid transparent; color: var(--text-sub); padding: 11px 4px; font-size: 12px; font-weight: 800; cursor: pointer; }
     .prof-tab.active-ptab { color: #6ee7b7; border-bottom-color: var(--mint); }
-    .vid-grid { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; }
+    .vid-grid { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 2px; }
     .grid-tile { position: relative; aspect-ratio: 3/4; background: var(--card); overflow: hidden; cursor: pointer; }
     .grid-tile video, .grid-tile img { width: 100%; height: 100%; object-fit: cover; }
     .tile-cap { position: absolute; left: 4px; right: 4px; bottom: 4px; font-size: 10px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: rgba(0,0,0,0.65); padding: 2px 5px; border-radius: 4px; }
@@ -742,7 +742,6 @@
       return String(str || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     }
 
-    const BLOCKED_WORDS_LIST = ["scam", "fraud", "hack", "porn", "xxx", "nude", "kill", "rape", "abuse", "fake money", "free money", "steal", "hattuu"];
     const reportedPostIds = new Set();
     const blockedAuthorKeys = new Set();
 
@@ -806,8 +805,7 @@
     let selectedSound = favSounds[0] || "Original sound - EthioTik";
     let isRecording = false, recordTimerId = null, mediaRecorder = null, selectedVideoFile = null;
     let liveActive = false, myLiveCamEnabled = true, myLiveMicMuted = false, liveWatchingCount = 0;
-    let liveCoinBalance = savedWallet.coins, dailyGiftUsedCoins = 0;
-    const DAILY_GIFT_CAP = 100;
+    let liveCoinBalance = savedWallet.coins;
     let creatorXp = savedWallet.xp, coinTierIndex = savedWallet.tierIndex, liveTapCount = 0, feedAudioUnlocked = false;
 
     const posts = [
@@ -840,288 +838,122 @@
 
     let chosenVidUrl = "", activeStream = null, camFacing = "user";
 
-    function buildStudioSrcDoc() {
-      return `<!DOCTYPE html>
-<html lang="om">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ETHIOTIK Studio — 2-Step Flow</title>
-  <style>
-    :root { --bg:#05070c; --card:#101726; --card2:#172238; --line:rgba(255,255,255,0.14); --text:#f8fafc; --sub:#94a3b8; --mint:#10b981; --rose:#f43f5e; --sky:#38bdf8; --amber:#f59e0b; }
-    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-    html,body { margin:0; padding:0; width:100%; height:100%; background:var(--bg); color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; overflow:hidden; }
-    .screen { display:none; position:relative; width:100%; height:100vh; flex-direction:column; }
-    .screen.active { display:flex; }
-    .stage { position:relative; flex:1; background:#000; overflow:hidden; display:flex; align-items:center; justify-content:center; }
-    #camVideo,#s1PreviewVideo,#s1PreviewImg { width:100%; height:100%; object-fit:cover; }
-    .fit-contain { object-fit:contain !important; }
-    .mirror { transform:scaleX(-1); }
-    .prog-track { position:absolute; top:6px; left:8px; right:8px; height:5px; background:rgba(255,255,255,0.2); border-radius:99px; z-index:20; overflow:hidden; }
-    .prog-fill { width:0%; height:100%; background:linear-gradient(90deg,var(--mint),var(--sky),var(--rose)); }
-    .top-bar { position:absolute; top:16px; left:10px; right:10px; z-index:20; display:flex; justify-content:space-between; align-items:center; gap:6px; }
-    .btn { background:rgba(16,23,38,0.88); border:1px solid var(--line); color:var(--text); border-radius:999px; padding:7px 12px; font-size:11.5px; font-weight:800; cursor:pointer; }
-    .btn.mint { background:var(--mint); color:#04100b; border-color:var(--mint); }
-    .btn.warn { border-color:var(--amber); color:#fcd34d; }
-    .side-rail { position:absolute; right:10px; top:68px; z-index:20; display:flex; flex-direction:column; gap:8px; }
-    .chip-v { width:64px; padding:8px 4px; border-radius:12px; background:rgba(16,23,38,0.85); border:1px solid var(--line); color:#fff; font-size:10px; font-weight:800; text-align:center; cursor:pointer; }
-    .chip-v.on { border-color:var(--mint); color:#6ee7b7; }
-    .dock { position:absolute; left:0; right:0; bottom:0; z-index:20; padding:12px 14px 20px; background:linear-gradient(to top,rgba(5,7,12,0.96),rgba(5,7,12,0.35) 70%,transparent); display:flex; flex-direction:column; align-items:center; gap:10px; }
-    .len-row { display:flex; gap:8px; }
-    .len-btn { background:rgba(16,23,38,0.85); border:1px solid var(--line); color:var(--sub); border-radius:999px; padding:5px 12px; font-size:11px; font-weight:800; cursor:pointer; }
-    .len-btn.active { background:var(--mint); color:#04100b; border-color:var(--mint); }
-    .shutter-wrap { width:100%; display:flex; align-items:center; justify-content:space-between; gap:8px; }
-    .pick-btn { background:var(--card2); border:1px solid var(--line); color:#fff; border-radius:12px; padding:9px 10px; font-size:11px; font-weight:800; cursor:pointer; }
-    .rec-row { display:flex; align-items:center; gap:8px; }
-    .shutter { width:66px; height:66px; border-radius:50%; border:4px solid #fff; background:rgba(244,63,94,0.22); padding:5px; cursor:pointer; display:flex; align-items:center; justify-content:center; }
-    .shutter-in { width:100%; height:100%; border-radius:50%; background:var(--rose); transition:0.15s; }
-    .shutter.rec .shutter-in { border-radius:10px; transform:scale(0.55); }
-    .sub-b { width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:#fff; font-weight:900; display:none; align-items:center; justify-content:center; cursor:pointer; }
-    .sub-b.show { display:flex; }
-    .s2-hdr { display:flex; justify-content:space-between; align-items:center; padding:12px 14px; background:var(--card); border-bottom:1px solid var(--line); }
-    .s2-body { flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:12px; }
-    .preview-box { position:relative; width:100%; height:250px; background:#000; border-radius:16px; overflow:hidden; border:1px solid var(--line); display:flex; align-items:center; justify-content:center; }
-    .preview-box video,.preview-box img { width:100%; height:100%; object-fit:cover; }
-    .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:12px; }
-    .panel-title { font-size:12px; font-weight:900; color:#6ee7b7; margin-bottom:8px; }
-    .row-wrap { display:flex; flex-wrap:wrap; gap:6px; }
-    .tag-btn { background:var(--card2); border:1px solid var(--line); color:#fff; border-radius:9px; padding:7px 10px; font-size:11px; font-weight:800; cursor:pointer; }
-    .tag-btn.on { border-color:var(--mint); color:#6ee7b7; background:rgba(16,185,129,0.16); }
-    .input,textarea,select { width:100%; background:var(--bg); color:#fff; border:1px solid var(--line); border-radius:10px; padding:9px 11px; font-size:12.5px; margin-bottom:8px; font-family:inherit; }
-    .toggle-line { display:flex; justify-content:space-between; align-items:center; font-size:12.5px; padding:5px 0; }
-    .modal { display:none; position:fixed; inset:0; background:rgba(2,4,9,0.82); z-index:50; align-items:flex-end; }
-    .modal.open { display:flex; }
-    .sheet { width:100%; max-height:78vh; overflow-y:auto; background:var(--card); border-top:1px solid var(--mint); border-radius:20px 20px 0 0; padding:16px; }
-    .hud { display:none; position:fixed; top:14px; left:12px; right:12px; z-index:90; background:var(--card); border:1.5px solid var(--mint); border-radius:14px; padding:12px; }
-    .hud.open { display:block; }
-    .hud-bg { width:100%; height:9px; background:#05070c; border-radius:99px; overflow:hidden; margin-top:7px; }
-    .hud-fill { width:0%; height:100%; background:linear-gradient(90deg,var(--mint),var(--sky)); transition:width 0.15s; }
-    .toast { position:fixed; top:66px; left:50%; transform:translateX(-50%); background:var(--card2); border:1px solid var(--mint); color:#fff; padding:7px 14px; border-radius:999px; font-size:12px; font-weight:800; z-index:95; display:none; }
-  </style>
-</head>
-<body>
-  <div id="toast" class="toast"></div>
-  <div id="hud" class="hud">
-    <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:900;">
-      <span id="hudMsg" style="color:#6ee7b7;">Uploading to Storj...</span>
-      <span id="hudPct" style="color:#fcd34d;">0%</span>
-    </div>
-    <div class="hud-bg"><div id="hudFill" class="hud-fill"></div></div>
-  </div>
-  <section id="screen1" class="screen active">
-    <div class="stage">
-      <div class="prog-track"><div id="recFill" class="prog-fill"></div></div>
-      <div class="top-bar">
-        <button class="btn" onclick="closeStudioParent()">✕ Exit</button>
-        <button class="btn warn" onclick="openDraftsModal()">Drafts (<span id="draftCount">0</span>)</button>
-        <span id="timerText" class="btn" style="background:rgba(244,63,94,0.9);border:none;display:none;">00:00</span>
-        <button class="btn mint" onclick="goToEditScreen()">Next ▶</button>
-      </div>
-      <video id="camVideo" class="mirror" autoplay playsinline muted></video>
-      <video id="s1PreviewVideo" playsinline controls style="display:none;"></video>
-      <img id="s1PreviewImg" alt="Preview" style="display:none;" />
-      <div class="side-rail">
-        <button class="chip-v" onclick="flipCam()">Flip</button>
-        <button id="fitChip" class="chip-v" onclick="toggleFit()">Full Body</button>
-        <button class="chip-v" onclick="openSoundModal()">Add Sound</button>
-        <button class="chip-v" onclick="openFxModal()">Filter/FX</button>
-      </div>
-      <div class="dock">
-        <div style="font-size:11px;color:#6ee7b7;font-weight:800;" id="selectedSoundBanner">Sound: Original Camera Audio</div>
-        <div class="len-row">
-          <button class="len-btn" onclick="setMax(this,15)">15s</button>
-          <button class="len-btn" onclick="setMax(this,30)">30s</button>
-          <button class="len-btn active" onclick="setMax(this,60)">60s</button>
-        </div>
-        <div class="shutter-wrap">
-          <div style="display:flex;gap:6px;">
-            <label class="pick-btn" for="videoInput">🎬 Video</label>
-            <input id="videoInput" type="file" accept="video/*" style="display:none;" onchange="onVideoPick(event)" />
-            <label class="pick-btn" for="photoInput">🖼️ Photo</label>
-            <input id="photoInput" type="file" accept="image/*" multiple style="display:none;" onchange="onPhotosPick(event)" />
-          </div>
-          <div class="rec-row">
-            <button id="pauseB" class="sub-b" onclick="togglePause()">⏸</button>
-            <button id="shutterB" class="shutter" onclick="toggleRecord()"><span class="shutter-in"></span></button>
-            <button id="stopB" class="sub-b" onclick="stopRecord()">■</button>
-          </div>
-          <button class="pick-btn" style="color:#6ee7b7;" onclick="goToEditScreen()">Next</button>
-        </div>
-      </div>
-    </div>
-  </section>
-  <section id="screen2" class="screen">
-    <div class="s2-hdr">
-      <button class="btn" onclick="goToCameraScreen()">◀ Back</button>
-      <strong style="font-size:14px;color:#6ee7b7;">Edit & Post Settings</strong>
-      <button class="btn warn" onclick="saveCurrentToDraft()">Save Draft</button>
-    </div>
-    <div class="s2-body">
-      <div class="preview-box">
-        <video id="s2Video" playsinline controls style="display:none;"></video>
-        <img id="s2Img" alt="Edit Preview" style="display:none;" />
-        <div id="s2Text" style="position:absolute;top:18%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:900;text-shadow:0 2px 8px #000;"></div>
-      </div>
-      <div class="panel">
-        <div class="panel-title">Sound & Mute</div>
-        <div class="row-wrap">
-          <button id="muteOrigBtn" class="tag-btn" onclick="toggleMuteOriginal()">Mute Original: OFF</button>
-          <button class="tag-btn" onclick="openSoundModal()">Choose Sound</button>
-        </div>
-      </div>
-      <div class="panel">
-        <div class="panel-title">Caption & Settings</div>
-        <input id="overlayText" class="input" type="text" placeholder="Barreeffama fuula viidiyoo irratti..." oninput="syncText()" />
-        <textarea id="captionInp" rows="2" placeholder="Caption (#ETHIOTIK, #Oromia)..."></textarea>
-        <input id="mentionInp" type="text" placeholder="@Mention..." />
-        <select id="privacySel">
-          <option value="everyone">Everyone (Public)</option>
-          <option value="followers">Followers Only</option>
-          <option value="private">Only Me</option>
-        </select>
-        <div class="toggle-line"><span>Allow Comments</span><input id="allowComments" type="checkbox" checked /></div>
-        <div class="toggle-line"><span>Allow Download</span><input id="allowDownload" type="checkbox" checked /></div>
-      </div>
-      <button id="postBtn" class="btn mint" style="padding:13px;font-size:14px;border-radius:12px;" onclick="publishPost()">Post</button>
-    </div>
-  </section>
-  <div id="soundModal" class="modal" onclick="closeModals(event)"><div class="sheet" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#6ee7b7;">Sounds</strong><button class="btn" onclick="closeModal('soundModal')">Done</button></div><div id="soundList" style="display:flex;flex-direction:column;gap:8px;"></div></div></div>
-  <div id="draftsModal" class="modal" onclick="closeModals(event)"><div class="sheet" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#fcd34d;">Drafts</strong><button class="btn" onclick="closeModal('draftsModal')">Close</button></div><div id="draftList" style="display:flex;flex-direction:column;gap:8px;"></div></div></div>
-  <div id="fxModal" class="modal" onclick="closeModals(event)"><div class="sheet" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#6ee7b7;">Filter & Beauty</strong><button class="btn" onclick="closeModal('fxModal')">Done</button></div><div id="fxList" class="row-wrap"></div></div></div>
-  <script>
-    const UPLOAD_URL = "https://ethiotik-e92f5.onrender.com/upload";
-    const PRESET_SOUNDS = [
-      { id: "snd_oromia_1", title: "Oromia Acoustic Beat", creator: "@EthioSound" },
-      { id: "snd_afro_2", title: "Addis Afro Groove Loop", creator: "@FinfinneeBeats" }
-    ];
-    let stream=null, recorder=null, chunks=[], facing="user", maxSec=60, elapsed=0, timer=null;
-    let isRec=false, isPaused=false, fitOn=false, mode="camera", videoBlob=null, photoFiles=[], photoUrls=[];
-    let filterCss="none", origMuted=false, chosenSound=null, audioFile=null;
-    const FILTERS = [{n:"Normal",c:"none"},{n:"Beauty",c:"brightness(1.12) saturate(1.2)"},{n:"Glow",c:"brightness(1.16) contrast(1.05)"},{n:"Vintage",c:"sepia(0.5) contrast(1.1)"}];
-    function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(window._tt);window._tt=setTimeout(()=>t.style.display="none",2600);}
-    function closeStudioParent(){stopRecord();stopCam();window.parent.postMessage({type:"ethiotik:close-studio"},"*");}
-    function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));document.getElementById(id).classList.add("active");}
-    function pickSupportedMime(){for(const m of["video/webm;codecs=vp8,opus","video/webm","video/mp4"]){if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;}return "";}
-    async function startCam(){
-      stopCam();
-      try{
-        stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:true});
-        const v=document.getElementById("camVideo");
-        v.srcObject=stream;v.classList.toggle("mirror",facing==="user");v.style.display="block";
-        document.getElementById("s1PreviewVideo").style.display="none";document.getElementById("s1PreviewImg").style.display="none";
-        await v.play().catch(()=>{});
-      }catch(err){toast("Kaameeraa/Mic hayyama kennaa");}
-    }
-    function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}
-    function flipCam(){facing=facing==="user"?"environment":"user";startCam();}
-    function toggleFit(){fitOn=!fitOn;["camVideo","s1PreviewVideo","s1PreviewImg","s2Video","s2Img"].forEach(id=>document.getElementById(id).classList.toggle("fit-contain",fitOn));document.getElementById("fitChip").classList.toggle("on",fitOn);}
-    function setMax(btn,s){document.querySelectorAll(".len-btn").forEach(b=>b.classList.remove("active"));btn.classList.add("active");maxSec=s;}
-    function toggleRecord(){if(!isRec)beginRec();else stopRecord();}
-    function beginRec(){
-      if(!stream){startCam();return;}
-      chunks=[];elapsed=0;isPaused=false;
-      const mimeType=pickSupportedMime();
-      try{recorder=mimeType?new MediaRecorder(stream,{mimeType}):new MediaRecorder(stream);}catch(err){toast("Recorder error");return;}
-      recorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};
-      recorder.onstop=()=>{
-        const type=recorder.mimeType||mimeType||"video/webm";
-        videoBlob=new Blob(chunks,{type});mode="video";
-        const pv=document.getElementById("s1PreviewVideo");pv.src=URL.createObjectURL(videoBlob);pv.muted=false;pv.style.display="block";
-        document.getElementById("camVideo").style.display="none";pv.play().catch(()=>{});
-      };
-      recorder.start(250);isRec=true;
-      document.getElementById("shutterB").classList.add("rec");document.getElementById("pauseB").classList.add("show");document.getElementById("stopB").classList.add("show");document.getElementById("timerText").style.display="inline-block";
-      timer=setInterval(()=>{if(!isPaused){elapsed+=0.2;document.getElementById("recFill").style.width=Math.min(100,(elapsed/maxSec)*100)+"%";document.getElementById("timerText").textContent=\`\${Math.floor(elapsed)}s / \${maxSec}s\`;if(elapsed>=maxSec)stopRecord();}},200);
-    }
-    function togglePause(){if(!recorder||!isRec)return;if(!isPaused){try{recorder.pause();}catch(_){}isPaused=true;document.getElementById("pauseB").textContent="▶";}else{try{recorder.resume();}catch(_){}isPaused=false;document.getElementById("pauseB").textContent="⏸";}}
-    function stopRecord(){if(!isRec)return;isRec=false;clearInterval(timer);document.getElementById("shutterB").classList.remove("rec");document.getElementById("pauseB").classList.remove("show");document.getElementById("stopB").classList.remove("show");document.getElementById("timerText").style.display="none";if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch(_){}}}
-    function onVideoPick(e){const f=e.target.files?.[0];if(!f)return;videoBlob=f;mode="video";stopCam();const pv=document.getElementById("s1PreviewVideo");pv.src=URL.createObjectURL(f);pv.muted=false;pv.style.display="block";document.getElementById("camVideo").style.display="none";pv.play().catch(()=>{});}
-    function onPhotosPick(e){const files=Array.from(e.target.files||[]);if(!files.length)return;photoFiles=files;photoUrls=files.map(f=>URL.createObjectURL(f));mode="photos";stopCam();const img=document.getElementById("s1PreviewImg");img.src=photoUrls[0];img.style.display="block";document.getElementById("camVideo").style.display="none";}
-    function goToEditScreen(){stopRecord();stopCam();showScreen("screen2");const v=document.getElementById("s2Video"),im=document.getElementById("s2Img");v.style.display="none";im.style.display="none";if(mode==="photos"&&photoUrls.length){im.src=photoUrls[0];im.style.filter=filterCss;im.style.display="block";}else if(videoBlob){v.src=URL.createObjectURL(videoBlob);v.style.filter=filterCss;v.muted=origMuted;v.style.display="block";v.play().catch(()=>{});}}
-    function goToCameraScreen(){showScreen("screen1");startCam();}
-    function toggleMuteOriginal(){origMuted=!origMuted;const v=document.getElementById("s2Video");v.muted=origMuted;document.getElementById("muteOrigBtn").textContent="Mute Original: "+(origMuted?"ON":"OFF");document.getElementById("muteOrigBtn").classList.toggle("on",origMuted);}
-    function renderSounds(){document.getElementById("soundList").innerHTML=PRESET_SOUNDS.map(s=>\`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--card2);padding:9px;border-radius:10px;"><div><strong style="font-size:12px;">\${s.title}</strong><div style="font-size:10px;color:var(--sub);">\${s.creator}</div></div><button class="btn mint" onclick="pickPresetSound('\${s.id}')">Use</button></div>\`).join("");}
-    function pickPresetSound(id){chosenSound=PRESET_SOUNDS.find(s=>s.id===id);document.getElementById("selectedSoundBanner").textContent="Sound: "+chosenSound.title;closeModal("soundModal");}
-    function syncText(){document.getElementById("s2Text").textContent=document.getElementById("overlayText").value;}
-    function getDrafts(){try{return JSON.parse(localStorage.getItem("ethiotik_drafts")||"[]");}catch(_){return[];}}
-    function updateDraftBadge(){document.getElementById("draftCount").textContent=getDrafts().length;}
-    function saveCurrentToDraft(){const drafts=getDrafts();drafts.unshift({id:"draft_"+Date.now(),caption:document.getElementById("captionInp").value||"Draft Video",time:new Date().toLocaleTimeString()});localStorage.setItem("ethiotik_drafts",JSON.stringify(drafts.slice(0,20)));updateDraftBadge();toast("Draft kuufameera!");}
-    function openDraftsModal(){const list=getDrafts();document.getElementById("draftList").innerHTML=list.length?list.map(d=>\`<div style="background:var(--card2);padding:10px;border-radius:10px;"><strong>\${d.caption}</strong><div style="font-size:11px;color:var(--sub);">\${d.time}</div></div>\`):\`<div style="color:var(--sub);">Draft hin jiru.</div>\`;openModal("draftsModal");}
-    function openSoundModal(){renderSounds();openModal("soundModal");}
-    function openFxModal(){document.getElementById("fxList").innerHTML=FILTERS.map((f,i)=>\`<button class="tag-btn \${filterCss===f.c?'on':''}" onclick="setFilter(\${i})">\${f.n}</button>\`).join("");openModal("fxModal");}
-    function setFilter(i){filterCss=FILTERS[i].c;["camVideo","s1PreviewVideo","s1PreviewImg","s2Video","s2Img"].forEach(id=>document.getElementById(id).style.filter=filterCss);openFxModal();}
-    function openModal(id){document.getElementById(id).classList.add("open");}
-    function closeModal(id){document.getElementById(id).classList.remove("open");}
-    function closeModals(e){if(e.target===e.currentTarget)e.target.classList.remove("open");}
-
-    function emitFeedFallback(caption, mention, mediaType, previewUrl){
-      window.parent.postMessage({
-        type:"ethiotik:post-ready",
-        detail:{
-          ok:true,
-          mediaType,
-          url:previewUrl||"",
-          urls:previewUrl?[previewUrl]:[],
-          caption:\`\${caption} \${mention}\`.trim(),
-          sound:chosenSound
+    window.addEventListener("error", (ev) => {
+      if (ev && ev.target && ev.target.tagName === "VIDEO") {
+        const vid = ev.target;
+        if (!vid.dataset.fb) {
+          vid.dataset.fb = "1";
+          vid.src = FALLBACK_SAMPLE_VIDEOS[0];
+          vid.play().catch(() => {});
         }
-      },"*");
-    }
-
-    function publishPost(){
-      const caption=document.getElementById("captionInp").value.trim();
-      const mention=document.getElementById("mentionInp").value.trim();
-      const privacy=document.getElementById("privacySel").value;
-      const allowComments=document.getElementById("allowComments").checked;
-      const allowDownload=document.getElementById("allowDownload").checked;
-      const form=new FormData();
-      let localPreviewUrl="";
-      if(mode==="photos"&&photoFiles.length){
-        localPreviewUrl=photoUrls[0]||"";
-        photoFiles.forEach((f,i)=>form.append("file",f,f.name||\`photo_\${i}.jpg\`));
-      }else if(videoBlob){
-        localPreviewUrl=URL.createObjectURL(videoBlob);
-        const ext=(videoBlob.type||"").includes("mp4")?"mp4":"webm";
-        form.append("media",videoBlob,\`ethiotik_\${Date.now()}.\${ext}\`);
-      }else{
-        toast("Jalqaba viidiyoo/suuraa filadhaa!");
-        return;
       }
-      form.append("caption",\`\${caption} \${mention} #Trending\`.trim());
-      form.append("privacy",privacy);
-      const hud=document.getElementById("hud"), fill=document.getElementById("hudFill"), pct=document.getElementById("hudPct"), msg=document.getElementById("hudMsg"), postBtn=document.getElementById("postBtn");
-      postBtn.disabled=true; hud.classList.add("open"); fill.style.width="15%"; pct.textContent="15%";
-      const xhr=new XMLHttpRequest();
-      xhr.open("POST",UPLOAD_URL,true);
-      xhr.timeout=120000;
-      xhr.upload.onprogress=e=>{ if(e.lengthComputable){ const p=Math.min(95,Math.round((e.loaded/e.total)*95)); fill.style.width=p+"%"; pct.textContent=p+"%"; } };
-      xhr.onload=()=>{
-        postBtn.disabled=false;
-        let data={}; try{data=JSON.parse(xhr.responseText||"{}");}catch(_){}
-        if(xhr.status>=200&&xhr.status<300&&data.ok){
-          fill.style.width="100%"; pct.textContent="100%"; msg.textContent="✓ Published to Storj!";
-          const realUrl=data.url||(data.urls&&data.urls[0])||localPreviewUrl;
-          window.parent.postMessage({ type:"ethiotik:post-ready", detail:{ ok:true, mediaType:data.mediaType||mode, url:realUrl, urls:data.urls||(realUrl?[realUrl]:[]), caption:\`\${caption} \${mention}\`.trim(), privacy, allowComments, allowDownload, sound:chosenSound } },"*");
-          setTimeout(()=>{hud.classList.remove("open");closeStudioParent();},1000);
-        }else{
-          msg.textContent="✓ Feed keessatti kuufame (Local)";
-          emitFeedFallback(caption,mention,mode,localPreviewUrl);
-          setTimeout(()=>{hud.classList.remove("open");closeStudioParent();},1100);
-        }
-      };
-      xhr.onerror=xhr.ontimeout=()=>{
-        postBtn.disabled=false;
-        msg.textContent="✓ Feed keessatti kuufame (Offline)";
-        emitFeedFallback(caption,mention,mode,localPreviewUrl);
-        setTimeout(()=>{hud.classList.remove("open");closeStudioParent();},1100);
-      };
-      xhr.send(form);
-    }
-    updateDraftBadge();
-    startCam();
-  </script>
-</body>
-</html>`;
+    }, true);
+
+    function buildStudioSrcDoc() {
+      const parts = [
+        '<!DOCTYPE html><html lang="om"><head><meta charset="UTF-8" />',
+        '<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />',
+        '<title>ETHIOTIK Studio</title><style>',
+        ':root{--bg:#05070c;--card:#101726;--card2:#172238;--line:rgba(255,255,255,0.14);--text:#f8fafc;--sub:#94a3b8;--mint:#10b981;--rose:#f43f5e;--sky:#38bdf8;--amber:#f59e0b}',
+        '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}',
+        'html,body{margin:0;padding:0;width:100%;height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow:hidden}',
+        '.screen{display:none;position:relative;width:100%;height:100vh;flex-direction:column}.screen.active{display:flex}',
+        '.stage{position:relative;flex:1;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center}',
+        '#camVideo,#s1PreviewVideo,#s1PreviewImg{width:100%;height:100%;object-fit:cover}.fit-contain{object-fit:contain!important}.mirror{transform:scaleX(-1)}',
+        '.prog-track{position:absolute;top:6px;left:8px;right:8px;height:5px;background:rgba(255,255,255,0.2);border-radius:99px;z-index:20;overflow:hidden}',
+        '.prog-fill{width:0%;height:100%;background:linear-gradient(90deg,var(--mint),var(--sky),var(--rose))}',
+        '.top-bar{position:absolute;top:16px;left:10px;right:10px;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:6px}',
+        '.btn{background:rgba(16,23,38,0.88);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:800;cursor:pointer}',
+        '.btn.mint{background:var(--mint);color:#04100b;border-color:var(--mint)}.btn.warn{border-color:var(--amber);color:#fcd34d}',
+        '.side-rail{position:absolute;right:10px;top:68px;z-index:20;display:flex;flex-direction:column;gap:8px}',
+        '.chip-v{width:64px;padding:8px 4px;border-radius:12px;background:rgba(16,23,38,0.85);border:1px solid var(--line);color:#fff;font-size:10px;font-weight:800;text-align:center;cursor:pointer}',
+        '.chip-v.on{border-color:var(--mint);color:#6ee7b7}',
+        '.dock{position:absolute;left:0;right:0;bottom:0;z-index:20;padding:12px 14px 20px;background:linear-gradient(to top,rgba(5,7,12,0.96),rgba(5,7,12,0.35) 70%,transparent);display:flex;flex-direction:column;align-items:center;gap:10px}',
+        '.len-row{display:flex;gap:8px}.len-btn{background:rgba(16,23,38,0.85);border:1px solid var(--line);color:var(--sub);border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800;cursor:pointer}',
+        '.len-btn.active{background:var(--mint);color:#04100b;border-color:var(--mint)}',
+        '.shutter-wrap{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px}',
+        '.pick-btn{background:var(--card2);border:1px solid var(--line);color:#fff;border-radius:12px;padding:9px 10px;font-size:11px;font-weight:800;cursor:pointer}',
+        '.rec-row{display:flex;align-items:center;gap:8px}',
+        '.shutter{width:66px;height:66px;border-radius:50%;border:4px solid #fff;background:rgba(244,63,94,0.22);padding:5px;cursor:pointer;display:flex;align-items:center;justify-content:center}',
+        '.shutter-in{width:100%;height:100%;border-radius:50%;background:var(--rose);transition:0.15s}.shutter.rec .shutter-in{border-radius:10px;transform:scale(0.55)}',
+        '.sub-b{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:#fff;font-weight:900;display:none;align-items:center;justify-content:center;cursor:pointer}.sub-b.show{display:flex}',
+        '.s2-hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;background:var(--card);border-bottom:1px solid var(--line)}',
+        '.s2-body{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px}',
+        '.preview-box{position:relative;width:100%;height:250px;background:#000;border-radius:16px;overflow:hidden;border:1px solid var(--line);display:flex;align-items:center;justify-content:center}',
+        '.preview-box video,.preview-box img{width:100%;height:100%;object-fit:cover}',
+        '.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}.panel-title{font-size:12px;font-weight:900;color:#6ee7b7;margin-bottom:8px}',
+        '.row-wrap{display:flex;flex-wrap:wrap;gap:6px}.tag-btn{background:var(--card2);border:1px solid var(--line);color:#fff;border-radius:9px;padding:7px 10px;font-size:11px;font-weight:800;cursor:pointer}',
+        '.tag-btn.on{border-color:var(--mint);color:#6ee7b7;background:rgba(16,185,129,0.16)}',
+        '.input,textarea,select{width:100%;background:var(--bg);color:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:12.5px;margin-bottom:8px;font-family:inherit}',
+        '.toggle-line{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;padding:5px 0}',
+        '.modal{display:none;position:fixed;inset:0;background:rgba(2,4,9,0.82);z-index:50;align-items:flex-end}.modal.open{display:flex}',
+        '.sheet{width:100%;max-height:78vh;overflow-y:auto;background:var(--card);border-top:1px solid var(--mint);border-radius:20px 20px 0 0;padding:16px}',
+        '.hud{display:none;position:fixed;top:14px;left:12px;right:12px;z-index:90;background:var(--card);border:1.5px solid var(--mint);border-radius:14px;padding:12px}.hud.open{display:block}',
+        '.hud-bg{width:100%;height:9px;background:#05070c;border-radius:99px;overflow:hidden;margin-top:7px}.hud-fill{width:0%;height:100%;background:linear-gradient(90deg,var(--mint),var(--sky));transition:width 0.15s}',
+        '.toast{position:fixed;top:66px;left:50%;transform:translateX(-50%);background:var(--card2);border:1px solid var(--mint);color:#fff;padding:7px 14px;border-radius:999px;font-size:12px;font-weight:800;z-index:95;display:none}',
+        '</style></head><body>',
+        '<div id="toast" class="toast"></div>',
+        '<div id="hud" class="hud"><div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:900;"><span id="hudMsg" style="color:#6ee7b7;">Uploading to Storj...</span><span id="hudPct" style="color:#fcd34d;">0%</span></div><div class="hud-bg"><div id="hudFill" class="hud-fill"></div></div></div>',
+        '<section id="screen1" class="screen active"><div class="stage"><div class="prog-track"><div id="recFill" class="prog-fill"></div></div>',
+        '<div class="top-bar"><button class="btn" onclick="closeStudioParent()">Exit</button><button class="btn warn" onclick="openDraftsModal()">Drafts (<span id="draftCount">0</span>)</button><span id="timerText" class="btn" style="background:rgba(244,63,94,0.9);border:none;display:none;">00:00</span><button class="btn mint" onclick="goToEditScreen()">Next</button></div>',
+        '<video id="camVideo" class="mirror" autoplay playsinline muted></video><video id="s1PreviewVideo" playsinline controls style="display:none;"></video><img id="s1PreviewImg" alt="Preview" style="display:none;" />',
+        '<div class="side-rail"><button class="chip-v" onclick="flipCam()">Flip</button><button id="fitChip" class="chip-v" onclick="toggleFit()">Full Body</button><button class="chip-v" onclick="openSoundModal()">Sound</button><button class="chip-v" onclick="openFxModal()">FX</button></div>',
+        '<div class="dock"><div style="font-size:11px;color:#6ee7b7;font-weight:800;" id="selectedSoundBanner">Sound: Original Camera Audio</div>',
+        '<div class="len-row"><button class="len-btn" onclick="setMax(this,15)">15s</button><button class="len-btn" onclick="setMax(this,30)">30s</button><button class="len-btn active" onclick="setMax(this,60)">60s</button></div>',
+        '<div class="shutter-wrap"><div style="display:flex;gap:6px;"><label class="pick-btn" for="videoInput">Video</label><input id="videoInput" type="file" accept="video/*" style="display:none;" onchange="onVideoPick(event)" /><label class="pick-btn" for="photoInput">Photo</label><input id="photoInput" type="file" accept="image/*" multiple style="display:none;" onchange="onPhotosPick(event)" /></div>',
+        '<div class="rec-row"><button id="pauseB" class="sub-b" onclick="togglePause()">II</button><button id="shutterB" class="shutter" onclick="toggleRecord()"><span class="shutter-in"></span></button><button id="stopB" class="sub-b" onclick="stopRecord()">X</button></div>',
+        '<button class="pick-btn" style="color:#6ee7b7;" onclick="goToEditScreen()">Next</button></div></div></div></section>',
+        '<section id="screen2" class="screen"><div class="s2-hdr"><button class="btn" onclick="goToCameraScreen()">Back</button><strong style="font-size:14px;color:#6ee7b7;">Edit & Post Settings</strong><button class="btn warn" onclick="saveCurrentToDraft()">Draft</button></div>',
+        '<div class="s2-body"><div class="preview-box"><video id="s2Video" playsinline controls style="display:none;"></video><img id="s2Img" alt="Edit Preview" style="display:none;" /><div id="s2Text" style="position:absolute;top:18%;left:50%;transform:translateX(-50%);font-size:20px;font-weight:900;text-shadow:0 2px 8px #000;"></div></div>',
+        '<div class="panel"><div class="panel-title">Sound & Mute</div><div class="row-wrap"><button id="muteOrigBtn" class="tag-btn" onclick="toggleMuteOriginal()">Mute Original: OFF</button><button class="tag-btn" onclick="openSoundModal()">Choose Sound</button></div></div>',
+        '<div class="panel"><div class="panel-title">Caption & Settings</div><input id="overlayText" class="input" type="text" placeholder="Barreeffama..." oninput="syncText()" /><textarea id="captionInp" rows="2" placeholder="Caption (#ETHIOTIK, #Oromia)..."></textarea><input id="mentionInp" type="text" placeholder="@Mention..." />',
+        '<select id="privacySel"><option value="everyone">Everyone</option><option value="followers">Followers</option><option value="private">Only Me</option></select>',
+        '<div class="toggle-line"><span>Allow Comments</span><input id="allowComments" type="checkbox" checked /></div><div class="toggle-line"><span>Allow Download</span><input id="allowDownload" type="checkbox" checked /></div></div>',
+        '<button id="postBtn" class="btn mint" style="padding:13px;font-size:14px;border-radius:12px;" onclick="publishPost()">Post</button></div></section>',
+        '<div id="soundModal" class="modal" onclick="closeModals(event)"><div class="sheet" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#6ee7b7;">Sounds</strong><button class="btn" onclick="closeModal(\'soundModal\')">Done</button></div><div id="soundList" style="display:flex;flex-direction:column;gap:8px;"></div></div></div>',
+        '<div id="draftsModal" class="modal" onclick="closeModals(event)"><div class="sheet" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#fcd34d;">Drafts</strong><button class="btn" onclick="closeModal(\'draftsModal\')">Close</button></div><div id="draftList" style="display:flex;flex-direction:column;gap:8px;"></div></div></div>',
+        '<div id="fxModal" class="modal" onclick="closeModals(event)"><div class="sheet" onclick="event.stopPropagation()"><div style="display:flex;justify-content:space-between;margin-bottom:10px;"><strong style="color:#6ee7b7;">Filter & Beauty</strong><button class="btn" onclick="closeModal(\'fxModal\')">Done</button></div><div id="fxList" class="row-wrap"></div></div></div>',
+        '<script>',
+        'const UPLOAD_URL="https://ethiotik-e92f5.onrender.com/upload";',
+        'const PRESET_SOUNDS=[{id:"snd_1",title:"Oromia Acoustic Beat",creator:"@EthioSound"},{id:"snd_2",title:"Addis Afro Groove",creator:"@FinfinneeBeats"}];',
+        'let stream=null,recorder=null,chunks=[],facing="user",maxSec=60,elapsed=0,timer=null,isRec=false,isPaused=false,fitOn=false,mode="camera",videoBlob=null,photoFiles=[],photoUrls=[],filterCss="none",origMuted=false,chosenSound=null;',
+        'const FILTERS=[{n:"Normal",c:"none"},{n:"Beauty",c:"brightness(1.12) saturate(1.2)"},{n:"Glow",c:"brightness(1.16) contrast(1.05)"},{n:"Vintage",c:"sepia(0.5) contrast(1.1)"}];',
+        'function toast(m){const t=document.getElementById("toast");t.textContent=m;t.style.display="block";clearTimeout(window._tt);window._tt=setTimeout(()=>t.style.display="none",2600);}',
+        'function closeStudioParent(){stopRecord();stopCam();window.parent.postMessage({type:"ethiotik:close-studio"},"*");}',
+        'function showScreen(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));document.getElementById(id).classList.add("active");}',
+        'async function startCam(){stopCam();try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:facing}},audio:true});const v=document.getElementById("camVideo");v.srcObject=stream;v.classList.toggle("mirror",facing==="user");v.style.display="block";document.getElementById("s1PreviewVideo").style.display="none";document.getElementById("s1PreviewImg").style.display="none";await v.play().catch(()=>{});}catch(e){toast("Kaameeraa/Mic hayyama kennaa");}}',
+        'function stopCam(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}}',
+        'function flipCam(){facing=facing==="user"?"environment":"user";startCam();}',
+        'function toggleFit(){fitOn=!fitOn;["camVideo","s1PreviewVideo","s1PreviewImg","s2Video","s2Img"].forEach(id=>document.getElementById(id).classList.toggle("fit-contain",fitOn));document.getElementById("fitChip").classList.toggle("on",fitOn);}',
+        'function setMax(btn,s){document.querySelectorAll(".len-btn").forEach(b=>b.classList.remove("active"));btn.classList.add("active");maxSec=s;}',
+        'function toggleRecord(){if(!isRec)beginRec();else stopRecord();}',
+        'function beginRec(){if(!stream){startCam();return;}chunks=[];elapsed=0;isPaused=false;try{recorder=new MediaRecorder(stream);}catch(e){toast("Recorder error");return;}recorder.ondataavailable=e=>{if(e.data&&e.data.size>0)chunks.push(e.data);};recorder.onstop=()=>{videoBlob=new Blob(chunks,{type:recorder.mimeType||"video/webm"});mode="video";const pv=document.getElementById("s1PreviewVideo");pv.src=URL.createObjectURL(videoBlob);pv.muted=false;pv.style.display="block";document.getElementById("camVideo").style.display="none";pv.play().catch(()=>{});};recorder.start(250);isRec=true;document.getElementById("shutterB").classList.add("rec");document.getElementById("pauseB").classList.add("show");document.getElementById("stopB").classList.add("show");document.getElementById("timerText").style.display="inline-block";timer=setInterval(()=>{if(!isPaused){elapsed+=0.2;document.getElementById("recFill").style.width=Math.min(100,(elapsed/maxSec)*100)+"%";document.getElementById("timerText").textContent=Math.floor(elapsed)+"s / "+maxSec+"s";if(elapsed>=maxSec)stopRecord();}},200);}',
+        'function togglePause(){if(!recorder||!isRec)return;if(!isPaused){try{recorder.pause();}catch(_){}isPaused=true;document.getElementById("pauseB").textContent=">";}else{try{recorder.resume();}catch(_){}isPaused=false;document.getElementById("pauseB").textContent="II";}}',
+        'function stopRecord(){if(!isRec)return;isRec=false;clearInterval(timer);document.getElementById("shutterB").classList.remove("rec");document.getElementById("pauseB").classList.remove("show");document.getElementById("stopB").classList.remove("show");document.getElementById("timerText").style.display="none";if(recorder&&recorder.state!=="inactive"){try{recorder.stop();}catch(_){}}}',
+        'function onVideoPick(e){const f=e.target.files&&e.target.files[0];if(!f)return;videoBlob=f;mode="video";stopCam();const pv=document.getElementById("s1PreviewVideo");pv.src=URL.createObjectURL(f);pv.muted=false;pv.style.display="block";document.getElementById("camVideo").style.display="none";pv.play().catch(()=>{});}',
+        'function onPhotosPick(e){const files=Array.from(e.target.files||[]);if(!files.length)return;photoFiles=files;photoUrls=files.map(f=>URL.createObjectURL(f));mode="photos";stopCam();const img=document.getElementById("s1PreviewImg");img.src=photoUrls[0];img.style.display="block";document.getElementById("camVideo").style.display="none";}',
+        'function goToEditScreen(){stopRecord();stopCam();showScreen("screen2");const v=document.getElementById("s2Video"),im=document.getElementById("s2Img");v.style.display="none";im.style.display="none";if(mode==="photos"&&photoUrls.length){im.src=photoUrls[0];im.style.filter=filterCss;im.style.display="block";}else if(videoBlob){v.src=URL.createObjectURL(videoBlob);v.style.filter=filterCss;v.muted=origMuted;v.style.display="block";v.play().catch(()=>{});}}',
+        'function goToCameraScreen(){showScreen("screen1");startCam();}',
+        'function toggleMuteOriginal(){origMuted=!origMuted;const v=document.getElementById("s2Video");v.muted=origMuted;document.getElementById("muteOrigBtn").textContent="Mute Original: "+(origMuted?"ON":"OFF");document.getElementById("muteOrigBtn").classList.toggle("on",origMuted);}',
+        'function renderSounds(){document.getElementById("soundList").innerHTML=PRESET_SOUNDS.map(s=>\'<div style="display:flex;justify-content:space-between;align-items:center;background:var(--card2);padding:9px;border-radius:10px;"><div><strong style="font-size:12px;">\'+s.title+\'</strong><div style="font-size:10px;color:var(--sub);">\'+s.creator+\'</div></div><button class="btn mint" onclick="pickPresetSound(\\\'\'+s.id+\'\\\')">Use</button></div>\').join("");}',
+        'function pickPresetSound(id){chosenSound=PRESET_SOUNDS.find(s=>s.id===id);document.getElementById("selectedSoundBanner").textContent="Sound: "+chosenSound.title;closeModal("soundModal");}',
+        'function syncText(){document.getElementById("s2Text").textContent=document.getElementById("overlayText").value;}',
+        'function getDrafts(){try{return JSON.parse(localStorage.getItem("ethiotik_drafts")||"[]");}catch(_){return[];}}',
+        'function updateDraftBadge(){document.getElementById("draftCount").textContent=getDrafts().length;}',
+        'function saveCurrentToDraft(){const drafts=getDrafts();drafts.unshift({id:"draft_"+Date.now(),caption:document.getElementById("captionInp").value||"Draft Video",time:new Date().toLocaleTimeString()});localStorage.setItem("ethiotik_drafts",JSON.stringify(drafts.slice(0,20)));updateDraftBadge();toast("Draft kuufameera!");}',
+        'function openDraftsModal(){const list=getDrafts();document.getElementById("draftList").innerHTML=list.length?list.map(d=>\'<div style="background:var(--card2);padding:10px;border-radius:10px;"><strong>\'+d.caption+\'</strong><div style="font-size:11px;color:var(--sub);">\'+d.time+\'</div></div>\').join(""):`<div style="color:var(--sub);">Draft hin jiru.</div>`;openModal("draftsModal");}',
+        'function openSoundModal(){renderSounds();openModal("soundModal");}',
+        'function openFxModal(){document.getElementById("fxList").innerHTML=FILTERS.map((f,i)=>\'<button class="tag-btn \'+(filterCss===f.c?"on":"")+\'" onclick="setFilter(\'+i+\')">\'+f.n+\'</button>\').join("");openModal("fxModal");}',
+        'function setFilter(i){filterCss=FILTERS[i].c;["camVideo","s1PreviewVideo","s1PreviewImg","s2Video","s2Img"].forEach(id=>document.getElementById(id).style.filter=filterCss);openFxModal();}',
+        'function openModal(id){document.getElementById(id).classList.add("open");}',
+        'function closeModal(id){document.getElementById(id).classList.remove("open");}',
+        'function closeModals(e){if(e.target===e.currentTarget)e.target.classList.remove("open");}',
+        'function emitFeedFallback(caption,mention,mediaType,previewUrl){window.parent.postMessage({type:"ethiotik:post-ready",detail:{ok:true,mediaType:mediaType,url:previewUrl||"",urls:previewUrl?[previewUrl]:[],caption:(caption+" "+mention).trim(),sound:chosenSound}},"*");}',
+        'function publishPost(){const caption=document.getElementById("captionInp").value.trim();const mention=document.getElementById("mentionInp").value.trim();const privacy=document.getElementById("privacySel").value;const allowComments=document.getElementById("allowComments").checked;const allowDownload=document.getElementById("allowDownload").checked;const form=new FormData();let localPreviewUrl="";if(mode==="photos"&&photoFiles.length){localPreviewUrl=photoUrls[0]||"";photoFiles.forEach((f,i)=>form.append("file",f,f.name||("photo_"+i+".jpg")));}else if(videoBlob){localPreviewUrl=URL.createObjectURL(videoBlob);const ext=(videoBlob.type||"").includes("mp4")?"mp4":"webm";form.append("media",videoBlob,"ethiotik_"+Date.now()+"."+ext);}else{toast("Jalqaba viidiyoo/suuraa filadhaa!");return;}form.append("caption",(caption+" "+mention+" #Trending").trim());form.append("privacy",privacy);const hud=document.getElementById("hud"),fill=document.getElementById("hudFill"),pct=document.getElementById("hudPct"),msg=document.getElementById("hudMsg"),postBtn=document.getElementById("postBtn");postBtn.disabled=true;hud.classList.add("open");fill.style.width="15%";pct.textContent="15%";const xhr=new XMLHttpRequest();xhr.open("POST",UPLOAD_URL,true);xhr.timeout=120000;xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.min(95,Math.round((e.loaded/e.total)*95));fill.style.width=p+"%";pct.textContent=p+"%";}};xhr.onload=()=>{postBtn.disabled=false;let data={};try{data=JSON.parse(xhr.responseText||"{}");}catch(_){}if(xhr.status>=200&&xhr.status<300&&data.ok){fill.style.width="100%";pct.textContent="100%";msg.textContent="Published to Storj!";const realUrl=data.url||(data.urls&&data.urls[0])||localPreviewUrl;window.parent.postMessage({type:"ethiotik:post-ready",detail:{ok:true,mediaType:data.mediaType||mode,url:realUrl,urls:data.urls||(realUrl?[realUrl]:[]),caption:(caption+" "+mention).trim(),privacy:privacy,allowComments:allowComments,allowDownload:allowDownload,sound:chosenSound}},"*");setTimeout(()=>{hud.classList.remove("open");closeStudioParent();},1000);}else{msg.textContent="Feed keessatti kuufame (Local)";emitFeedFallback(caption,mention,mode,localPreviewUrl);setTimeout(()=>{hud.classList.remove("open");closeStudioParent();},1100);}};xhr.onerror=xhr.ontimeout=()=>{postBtn.disabled=false;msg.textContent="Feed keessatti kuufame (Offline)";emitFeedFallback(caption,mention,mode,localPreviewUrl);setTimeout(()=>{hud.classList.remove("open");closeStudioParent();},1100);};xhr.send(form);}',
+        'updateDraftBadge();startCam();',
+        '</script></body></html>'
+      ];
+      return parts.join('');
     }
 
     function openEthiotikStudio() {
@@ -1230,7 +1062,7 @@
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <div>
               <span class="feed-cat-pill" style="margin:0;">${escapeAttrText(item.city || item.country)} · ${escapeAttrText(item.category)}</span>
-              <span class="verified-seller-badge">✓ Verified Seller</span>
+              <span class="verified-seller-badge">Verified Seller</span>
               <div style="font-weight:900; font-size:14px; color:#fcd34d; margin-top:4px;">${escapeAttrText(item.bizName)}</div>
               <div style="font-size:12px; color:#7dd3fc; font-weight:700;">Daldaalaa: ${escapeAttrText(item.ownerName)}</div>
               <div style="font-size:12.5px; color:#e2e8f0; margin-top:4px;">${escapeAttrText(item.product)}</div>
@@ -1245,8 +1077,8 @@
       const item = afroSellers[idx]; if (!item) return;
       const buyer = getActiveDisplayName();
       const orderMsg = `[Order · ${item.city}] ${buyer} -> ${item.bizName}: "${item.product}"`;
+      msgs.push({ who: buyer, text: orderMsg }); renderInbox();
       if (typeof window.sendInboxMsgCloud === "function") await window.sendInboxMsgCloud(buyer, orderMsg).catch(() => {});
-      else { msgs.push({ who: buyer, text: orderMsg }); renderInbox(); }
       showNotice(`Ajajaan ${item.bizName} bira ga'eera!`);
     }
 
@@ -1289,8 +1121,8 @@
       const cat = document.getElementById("liveOrderCategory").value, item = document.getElementById("liveOrderItem").value.trim(), qty = document.getElementById("liveOrderQty").value.trim() || "1", contact = document.getElementById("liveOrderContact").value.trim();
       if (!item || !contact) { showNotice("Meeshaa fi quunnamtii galchaa"); return; }
       const orderSummary = `[Order · ${cat}] ${getActiveDisplayName()} ajaje: ${item} (${qty}) — ${contact}`;
+      msgs.push({ who: getActiveDisplayName(), text: orderSummary }); renderInbox();
       if (typeof window.sendInboxMsgCloud === "function") await window.sendInboxMsgCloud(getActiveDisplayName(), orderSummary).catch(() => {});
-      else { msgs.push({ who: getActiveDisplayName(), text: orderSummary }); renderInbox(); }
       document.getElementById("liveOrderSheet").classList.remove("open");
       showNotice("Ajajaan ergameera!");
     }
@@ -1465,7 +1297,10 @@
     function switchProfTab(btn, tab) { document.querySelectorAll(".prof-tab").forEach(t => t.classList.remove("active-ptab")); btn.classList.add("active-ptab"); activeProfileTab = tab; renderProfileGrid(); }
     function renderProfileGrid() {
       const g = document.getElementById("profileGrid"); if (!g) return;
-      g.innerHTML = posts.map((p, idx) => `<div class="grid-tile" onclick="openScreen('home')">${p.mediaType === "photos" ? `<img src="${escapeAttrText(p.src)}" alt="Post" />` : `<video src="${escapeAttrText(p.src || FALLBACK_SAMPLE_VIDEOS[idx % 2])}" muted playsinline preload="metadata"></video>`}<span class="tile-cap">${escapeAttrText(p.caption)}</span></div>`).join("");
+      g.innerHTML = posts.map((p, idx) => {
+        const fb = FALLBACK_SAMPLE_VIDEOS[idx % FALLBACK_SAMPLE_VIDEOS.length];
+        return `<div class="grid-tile" onclick="openScreen('home')">${p.mediaType === "photos" ? `<img src="${escapeAttrText(p.src || fb)}" alt="Post" />` : `<video src="${escapeAttrText(p.src || fb)}" muted playsinline preload="metadata"></video>`}<span class="tile-cap">${escapeAttrText(p.caption)}</span></div>`;
+      }).join("");
       if (document.getElementById("profVideosCount")) document.getElementById("profVideosCount").textContent = posts.length;
     }
     window.renderProfileGrid = renderProfileGrid;
@@ -1477,12 +1312,14 @@
       const items = posts.map((p, i) => ({ p, i })).filter(({ p }) => !blockedAuthorKeys.has(p.author) && !reportedPostIds.has(p.id) && (!q || `${p.author} ${p.caption} ${p.sound}`.toLowerCase().includes(q)));
       const list = items.length ? items : posts.map((p, i) => ({ p, i }));
       box.innerHTML = list.map(({ p, i }) => {
+        const fb = FALLBACK_SAMPLE_VIDEOS[i % FALLBACK_SAMPLE_VIDEOS.length];
         const mediaHtml = p.mediaType === "photos"
-          ? `<img class="feed-photo" src="${escapeAttrText(p.src)}" alt="Post" onclick="toggleVideoSound()" />`
-          : `<video id="feedVid_${i}" src="${escapeAttrText(p.src || FALLBACK_SAMPLE_VIDEOS[i % 2])}" loop ${feedAudioUnlocked ? "" : "muted"} playsinline onclick="toggleVideoSound()"></video>`;
-        return `<div class="feed-item">${mediaHtml}<div class="feed-top-badges"><button class="follow-inline-btn" onclick="toggleFollowCreator(${i})">+ Follow</button><button class="sound-badge-float" onclick="toggleVideoSound()">${feedAudioUnlocked ? "Sound ON" : "Tap Sound"}</button></div><div class="feed-grad"></div><div class="feed-info"><span class="feed-cat-pill">${escapeAttrText(p.category || "For You")}</span><span class="verified-seller-badge">✓ Verified</span><div class="feed-author">${escapeAttrText(p.author)}</div><div class="feed-caption">${escapeAttrText(p.caption)}</div><div class="feed-sound" onclick="useSoundFromFeedByIndex(${i})">♪ ${escapeAttrText(p.sound)} · Use</div></div><div class="right-rail"><button class="rail-btn ${p.liked ? "liked" : ""}" onclick="toggleLike(${i})"><span class="rail-sym">♥</span><span class="rail-count">${p.likes || 0}</span></button><button class="rail-btn" onclick="openCommentsSheet(${i})"><span class="rail-sym">✎</span><span class="rail-count">${p.comments || 0}</span></button><button class="rail-btn" onclick="openMiniGiftSheet(${i})"><span class="rail-sym">✦</span><span class="rail-count">${p.gifts || 0}</span></button><button class="rail-btn ${p.isSaved ? "saved" : ""}" onclick="toggleSavePost(${i})"><span class="rail-sym">🔖</span><span class="rail-count">${p.saved || 0}</span></button><button class="rail-btn" onclick="countView(${i})"><span class="rail-sym">◉</span><span class="rail-count">${p.views || 0}</span></button><button class="rail-btn" onclick="openShareSheet(${i})"><span class="rail-sym">➤</span><span class="rail-count">${p.shares || 0}</span></button><button class="rail-btn" onclick="openReportSheet(${i})"><span class="rail-sym">⚑</span><span class="rail-count">Rep</span></button></div></div>`;
+          ? `<img class="feed-photo" src="${escapeAttrText(p.src || fb)}" alt="Post" onclick="toggleVideoSound()" />`
+          : `<video id="feedVid_${i}" src="${escapeAttrText(p.src || fb)}" loop ${feedAudioUnlocked ? "" : "muted"} playsinline preload="metadata" onclick="toggleVideoSound()"></video>`;
+        return `<div class="feed-item">${mediaHtml}<div class="feed-top-badges"><button class="follow-inline-btn" onclick="toggleFollowCreator(${i})">+ Follow</button><button class="sound-badge-float" onclick="toggleVideoSound()">${feedAudioUnlocked ? "Sound ON" : "Tap Sound"}</button></div><div class="feed-grad"></div><div class="feed-info"><span class="feed-cat-pill">${escapeAttrText(p.category || "For You")}</span><span class="verified-seller-badge">Verified</span><div class="feed-author">${escapeAttrText(p.author)}</div><div class="feed-caption">${escapeAttrText(p.caption)}</div><div class="feed-sound" onclick="useSoundFromFeedByIndex(${i})">${escapeAttrText(p.sound)} · Use</div></div><div class="right-rail"><button class="rail-btn ${p.liked ? "liked" : ""}" onclick="toggleLike(${i})"><span class="rail-sym">♥</span><span class="rail-count">${p.likes || 0}</span></button><button class="rail-btn" onclick="openCommentsSheet(${i})"><span class="rail-sym">✎</span><span class="rail-count">${p.comments || 0}</span></button><button class="rail-btn" onclick="openMiniGiftSheet(${i})"><span class="rail-sym">✦</span><span class="rail-count">${p.gifts || 0}</span></button><button class="rail-btn ${p.isSaved ? "saved" : ""}" onclick="toggleSavePost(${i})"><span class="rail-sym">🔖</span><span class="rail-count">${p.saved || 0}</span></button><button class="rail-btn" onclick="countView(${i})"><span class="rail-sym">◉</span><span class="rail-count">${p.views || 0}</span></button><button class="rail-btn" onclick="openShareSheet(${i})"><span class="rail-sym">➤</span><span class="rail-count">${p.shares || 0}</span></button><button class="rail-btn" onclick="openReportSheet(${i})"><span class="rail-sym">⚑</span><span class="rail-count">Rep</span></button></div></div>`;
       }).join("");
-      document.getElementById("feedVid_0")?.play().catch(() => {});
+      const firstVid = document.getElementById("feedVid_0");
+      if (firstVid) firstVid.play().catch(() => {});
     }
     window.renderFeed = renderFeed; window.posts = posts;
     function toggleSavePost(i) { posts[i].isSaved = !posts[i].isSaved; posts[i].saved += posts[i].isSaved ? 1 : -1; renderFeed(); }
@@ -1523,12 +1360,15 @@
       currentUid = user.uid;
       if (document.getElementById("profUidTag")) document.getElementById("profUidTag").textContent = "ID: " + currentUid.slice(0, 8);
       onSnapshot(query(collection(ethioDb, "posts"), orderBy("createdAt", "desc")), (snap) => {
-        const cloud = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const cloud = snap.docs.map(d => {
+          const data = d.data() || {};
+          return { id: d.id, ...data, src: data.src || data.url || FALLBACK_SAMPLE_VIDEOS[0] };
+        });
         const localOnly = window.posts.filter(p => p.id && String(p.id).startsWith("local_post_"));
         const demo = window.posts.filter(p => p.id && String(p.id).startsWith("demo_"));
         window.posts.splice(0, window.posts.length, ...localOnly, ...cloud, ...demo);
         window.renderFeed?.(); window.renderProfileGrid?.(); window.renderFriendsList?.();
-      });
+      }, () => {});
     });
 
     window.publishCloudPost = async ({ author, handle, category, caption, sound, fxName, fxCss, fxTr, verifiedSeller = true, localSrc }) => {
