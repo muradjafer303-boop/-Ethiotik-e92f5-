@@ -40,7 +40,7 @@ function pickFile(files, names) {
 }
 
 function buildKey(folder, ext) {
-  return `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}${ext}`;
+  return `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
 }
 
 async function putBufferToStorj(buffer, mimeType, folder, ext) {
@@ -56,8 +56,30 @@ async function putBufferToStorj(buffer, mimeType, folder, ext) {
   return { key, url: `${STORJ_ENDPOINT}/${STORJ_BUCKET}/${encodedKey}` };
 }
 
+async function hasAudioStream(filePath) {
+  try {
+    const { stdout } = await execFileAsync(
+      "ffprobe",
+      ["-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_type", "-of", "csv=p=0", filePath],
+      { timeout: 15000 }
+    );
+    return stdout.trim().length > 0;
+  } catch {
+    return false;
+  }
+}
+
 app.get("/", (req, res) => {
-  res.json({ ok: true, service: "EthioTik Storj + FFmpeg Server", bucket: STORJ_BUCKET });
+  res.json({ ok: true, service: "EthioTik Storj + FFmpeg Server" });
+});
+
+app.get("/ffmpeg-check", async (req, res) => {
+  try {
+    const { stdout } = await execFileAsync("ffmpeg", ["-version"], { timeout: 10000 });
+    res.json({ ok: true, ffmpeg: stdout.split("\n")[0] });
+  } catch (e) {
+    res.status(500).json({ ok: false, error: e?.message || "ffmpeg not found" });
+  }
 });
 
 app.post("/upload", (req, res) => {
@@ -68,56 +90,59 @@ app.post("/upload", (req, res) => {
     { name: "audio", maxCount: 1 }
   ])(req, res, async (err) => {
     if (err) {
-      return res.status(400).json({ ok: false, error: err.message || "Upload error" });
+      return res.status(400).json({ ok: false, error: err.message });
     }
 
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "ethiotik-"));
     try {
       const files = req.files || {};
       const audioFile = pickFile(files, ["audio"]);
-      const mediaFile = pickFile(files, ["media", "video", "file"]);
-      const photoList = (files.file || []).filter(f => f.mimetype.startsWith("image/"));
+      const mediaFile = pickFile(files, ["media", "video"]);
+      const photoList = (files.file || []).filter((f) => f.mimetype?.startsWith("image/"));
 
       if (photoList.length > 1) {
         const uploaded = [];
         for (const p of photoList) {
-          const ext = p.mimetype === "image/png" ? ".png" : ".jpg";
+          const ext = p.mimetype === "image/png" ? "png" : "jpg";
           const out = await putBufferToStorj(p.buffer, p.mimetype, "photos", ext);
           uploaded.push(out.url);
         }
-        return res.json({ ok: true, mediaType: "photos", urls: uploaded, url: uploaded[0] });
+        return res.json({ ok: true, mediaType: "photos", urls: uploaded });
       }
 
-      if (!mediaFile) {
-        return res.status(400).json({ ok: false, error: "Faayilli hin ergamne" });
+      const singleMedia = mediaFile || photoList[0];
+      if (!singleMedia) {
+        return res.status(400).json({ ok: false, error: "No media file provided" });
       }
 
-      if (mediaFile.mimetype.startsWith("image/")) {
-        const ext = mediaFile.mimetype === "image/png" ? ".png" : ".jpg";
-        const out = await putBufferToStorj(mediaFile.buffer, mediaFile.mimetype, "photos", ext);
-        return res.json({ ok: true, mediaType: "image", key: out.key, url: out.url });
+      if (singleMedia.mimetype?.startsWith("image/")) {
+        const ext = singleMedia.mimetype === "image/png" ? "png" : "jpg";
+        const out = await putBufferToStorj(singleMedia.buffer, singleMedia.mimetype, "photos", ext);
+        return res.json({ ok: true, mediaType: "image", url: out.url, key: out.key });
       }
 
-      const inExt = mediaFile.mimetype.includes("mp4") ? ".mp4" : ".webm";
-      const inPath = path.join(tmpDir, `input${inExt}`);
+      const inExt = singleMedia.mimetype?.includes("webm") ? "webm" : "mp4";
+      const inPath = path.join(tmpDir, `input.${inExt}`);
       const outPath = path.join(tmpDir, "output.mp4");
-      fs.writeFileSync(inPath, mediaFile.buffer);
+      fs.writeFileSync(inPath, singleMedia.buffer);
 
-      const trimStart = Math.max(0, Number(req.body?.trimStart || 0));
-      const trimEnd = Number(req.body?.trimEnd || 0);
-      const muteOriginal = String(req.body?.muteOriginal || "false") === "true";
+      const trimStart = Math.max(0, Number(req.body?.trimStart) || 0);
+      const trimEnd = Number(req.body?.trimEnd) || 0;
+      const muteOriginal = ["true", "1", "yes"].includes(String(req.body?.muteOriginal ?? "").toLowerCase());
 
+      const videoHasAudio = await hasAudioStream(inPath);
       const args = ["-y"];
+
       if (trimStart > 0) args.push("-ss", String(trimStart));
       args.push("-i", inPath);
 
-      let audioArgIdx = -1;
+      let hasAudioFile = false;
       if (audioFile) {
-        const aExt = audioFile.mimetype.includes("mpeg") ? ".mp3" : ".m4a";
-        const audioPath = path.join(tmpDir, `audio${aExt}`);
+        const aExt = audioFile.mimetype?.includes("wav") ? "wav" : "mp3";
+        const audioPath = path.join(tmpDir, `audio.${aExt}`);
         fs.writeFileSync(audioPath, audioFile.buffer);
         args.push("-i", audioPath);
-        audioArgIdx = 1;
+        hasAudioFile = true;
       }
 
       if (trimEnd > trimStart) {
@@ -126,11 +151,13 @@ app.post("/upload", (req, res) => {
 
       args.push("-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-pix_fmt", "yuv420p");
 
-      if (audioArgIdx === 1 && muteOriginal) {
+      if (hasAudioFile && muteOriginal) {
         args.push("-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-shortest");
-      } else if (audioArgIdx === 1) {
-        args.push("-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first[aout]", "-map", "0:v:0", "-map", "[aout]", "-c:a", "aac");
-      } else if (muteOriginal) {
+      } else if (hasAudioFile && videoHasAudio) {
+        args.push("-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2[aout]", "-map", "0:v:0", "-map", "[aout]", "-c:a", "aac");
+      } else if (hasAudioFile) {
+        args.push("-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-shortest");
+      } else if (muteOriginal || !videoHasAudio) {
         args.push("-an");
       } else {
         args.push("-c:a", "aac");
@@ -138,13 +165,13 @@ app.post("/upload", (req, res) => {
 
       args.push("-movflags", "+faststart", outPath);
 
-      await execFileAsync("ffmpeg", args, { timeout: 90000 });
+      await execFileAsync("ffmpeg", args, { timeout: 120000 });
       const outBuffer = fs.readFileSync(outPath);
-      const out = await putBufferToStorj(outBuffer, "video/mp4", "videos", ".mp4");
+      const out = await putBufferToStorj(outBuffer, "video/mp4", "videos", "mp4");
 
-      return res.json({ ok: true, mediaType: "video", key: out.key, url: out.url });
+      return res.json({ ok: true, mediaType: "video", url: out.url, key: out.key });
     } catch (e) {
-      return res.status(500).json({ ok: false, error: e?.message || "FFmpeg/Storj error" });
+      return res.status(500).json({ ok: false, error: e?.message || "Processing failed" });
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
