@@ -16,14 +16,20 @@ const STORJ_BUCKET = process.env.STORJ_BUCKET || "ethiotik-videos";
 const STORJ_ENDPOINT = process.env.STORJ_ENDPOINT || "https://gateway.storjshare.io";
 const STORJ_REGION = process.env.STORJ_REGION || "us-east-1";
 
+const hasStorjCreds = Boolean(
+  process.env.STORJ_ACCESS_KEY && process.env.STORJ_SECRET_KEY
+);
+
 const s3 = new S3Client({
   region: STORJ_REGION,
   endpoint: STORJ_ENDPOINT,
   forcePathStyle: true,
-  credentials: {
-    accessKeyId: process.env.STORJ_ACCESS_KEY || "",
-    secretAccessKey: process.env.STORJ_SECRET_KEY || ""
-  }
+  credentials: hasStorjCreds
+    ? {
+        accessKeyId: process.env.STORJ_ACCESS_KEY,
+        secretAccessKey: process.env.STORJ_SECRET_KEY
+      }
+    : undefined
 });
 
 const upload = multer({
@@ -44,6 +50,9 @@ function buildKey(folder, ext) {
 }
 
 async function putBufferToStorj(buffer, mimeType, folder, ext) {
+  if (!hasStorjCreds) {
+    throw new Error("Storj credentials are not configured yet");
+  }
   const key = buildKey(folder, ext);
   await s3.send(new PutObjectCommand({
     Bucket: STORJ_BUCKET,
@@ -70,7 +79,7 @@ async function hasAudioStream(filePath) {
 }
 
 app.get("/", (req, res) => {
-  res.json({ ok: true, service: "EthioTik Storj + FFmpeg Server" });
+  res.json({ ok: true, service: "EthioTik Storj + FFmpeg Server", storjConfigured: hasStorjCreds });
 });
 
 app.get("/ffmpeg-check", async (req, res) => {
@@ -154,7 +163,16 @@ app.post("/upload", (req, res) => {
       if (hasAudioFile && muteOriginal) {
         args.push("-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-shortest");
       } else if (hasAudioFile && videoHasAudio) {
-        args.push("-filter_complex", "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2[aout]", "-map", "0:v:0", "-map", "[aout]", "-c:a", "aac");
+        args.push(
+          "-filter_complex",
+          "[0:a][1:a]amix=inputs=2:duration=first:dropout_transition=2[aout]",
+          "-map",
+          "0:v:0",
+          "-map",
+          "[aout]",
+          "-c:a",
+          "aac"
+        );
       } else if (hasAudioFile) {
         args.push("-map", "0:v:0", "-map", "1:a:0", "-c:a", "aac", "-shortest");
       } else if (muteOriginal || !videoHasAudio) {
